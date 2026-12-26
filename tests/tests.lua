@@ -1,0 +1,197 @@
+local n, bad = 0, 0
+local function ok(v, what) n = n + 1; if not v then bad = bad + 1; io.write("FAILED  " .. what .. "\n") end end
+local function eq(a, b, what) ok(a == b, what .. ": " .. tostring(a) .. " instead of " .. tostring(b)) end
+local function near(a, b, tol, what) ok(type(a) == "number" and math.abs(a - b) <= tol, what .. ": " .. tostring(a) .. " instead of about " .. tostring(b)) end
+local function NoErrors(what) local e = ns.Store().errors or {}; ok(#e == 0, what .. ": " .. (e[1] and e[1].where .. ": " .. e[1].msg or "")); ns.Store().errors = nil end
+
+Login("FreeRank"); NoErrors("login")
+
+-- ------------------------------------------------ calculations
+local now = time()
+local season = { week = 9, resetAt = now + 4 * 86400, capRank = 13, maxRank = 14 }
+eq(ns.CapAt(season, now), 21750, "cap this week"); eq(ns.CapAt(season, now + 5 * 86400), 24750, "cap next week")
+local c = { now = now, rank = 8, rp = 10840, goal = 24750, pool = 0, season = season, pay = function() return 150, 35 end }
+eq(ns.Simulate(c, 1, 200).n, math.ceil((21750 - 10840) / 150) + 20, "all won, stopped once by the cap")
+eq(ns.Simulate(c, 0, 12).n, math.ceil((24750 - 10840) / 35), "all lost")
+eq(ns.Simulate({ now = now, rank = 0, rp = 0, goal = 750, pool = 0, season = { week = 1, resetAt = now + 1e5, capRank = 3, maxRank = 14 }, pay = function() return 100, 25 end }, 1, 5).n, 8, "rank 1 without Call to Arms")
+local date1 = ns.Simulate(c, 0.5, 20).t
+local want = ns.PerDayFor(c, 0.5, date1)
+ok(ns.Simulate(c, 0.5, want).t <= date1 and (want == 1 or ns.Simulate(c, 0.5, want - 1).t > date1), "battlegrounds a day for a date")
+eq(ns.CtaAt(1798135200, 3600, nil), "w", "rotation: Warsong Gulch on 24 December 2026")
+eq(ns.CtaAt(1798135200 + 6 * 86400, 3600, nil), "d", "rotation: Darkspear Islands the week after")
+eq(ns.ReadFormat("Bob dies, honorable kill Rank: Scout (Estimated Honor Points: 12)", "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)"), "Bob", "honor line")
+eq(ns.ReadFormat("Rang Scout : Bob meurt (12)", "Rang %2$s : %1$s meurt (%3$d)"), "Bob", "honor line of another language")
+eq(ns.ReadFormat("You have been awarded 12 honor points.", "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)"), nil, "another line")
+
+local caps, calm, one = {}, {}, { { name = "X", side = "A" } }
+ns.ScanCaptures(caps, calm, { { name = "X" } }, 60, 0); ns.ScanCaptures(caps, calm, one, 60, 10); eq(caps.X.ends, 70, "a capture seen from its start")
+ns.ScanCaptures(caps, calm, one, 60, 200); eq(caps.X.ends, 70, "over, and not started again while the icon stays")
+one[1].side = "H"; ns.ScanCaptures(caps, calm, one, 60, 210); eq(caps.X.ends, 270, "taken back: starts")
+-- ------------------------------------------------ calendar
+C_Calendar = { OpenCalendar = function() end, GetMonthInfo = function(o) return { month = 12 + o > 12 and 1 or 12, year = 2026, numDays = 31 } end,
+    GetNumDayEvents = function(o, d) return o == 0 and d >= 26 and d <= 28 and 1 or 0 end,
+    GetDayEvent = function() return { title = "Call to Arms: Arathi Basin", calendarType = "HOLIDAY", startTime = { year = 2026, month = 12, monthDay = 26, hour = 8, minute = 0 }, endTime = { year = 2026, month = 12, monthDay = 28, hour = 8, minute = 0 } } end }
+Fire("CALENDAR_UPDATE_EVENT_LIST")
+local key, _, sure = ns.Cta(); eq(key, "a", "the calendar wins over the rotation"); ok(sure, "said by the calendar")
+ns.Store().cta = nil; NoErrors("calendar")
+
+-- ------------------------------------------------ a battleground: Arathi Basin
+local function vec(x, y) return { GetXY = function() return x, y end } end
+local POIS = { { "Stables", 36, .3, .2 }, { "Lumber Mill", 21, .4, .5 }, { "Blacksmith", 26, .5, .5 }, { "Gold Mine", 16, .6, .5 }, { "Farm", 31, .5, .8 } }
+C_AreaPoiInfo = { GetAreaPOIForMap = function() return { 1, 2, 3, 4, 5 } end, GetAreaPOIInfo = function(_, i) local p = POIS[i]; return { name = p[1], textureIndex = p[2], position = vec(p[3], p[4]) } end, GetAreaPOISecondsLeft = function() return nil end }
+local A, H = 0, 0
+C_UIWidgetManager = { GetIconAndTextWidgetVisualizationInfo = function(id) return { text = ("Bases: 2  Resources: %d/2000"):format(id == 1893 and A or H) } end }
+C_PvP = { GetActiveMatchDuration = function() return 0 end, GetScoreInfo = function(i) return i == 1 and { guid = "Player-1-0001", honorableKills = 12, deaths = 3, honorGained = 800 } or nil end }
+GetNumBattlefieldScores = function() return 1 end
+GetBattlefieldArenaFaction = function() return 0 end
+-- joined while points are being taken: the latest end only, and rows of the same time keep their order
+POIS[1][2], POIS[2][2], POIS[4][2] = 37, 24, 17
+INSTANCE = 529; Fire("PLAYER_ENTERING_WORLD"); Advance(3)
+local late = ns.BattleModel(); eq(#late.rows, 3, "running captures"); ok(late.rows[1].unsure and late.rows[3].unsure, "their start is not known"); eq(late.rows[1].name .. late.rows[2].name .. late.rows[3].name, "Gold MineLumber MillStables", "steady order")
+INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(1); POIS[1][2], POIS[2][2], POIS[4][2] = 36, 21, 16; ns.Char().matches = {}
+INSTANCE = 529; Fire("PLAYER_ENTERING_WORLD"); Advance(3)
+eq(ns.CurrentMap(), "a", "Arathi Basin")
+local m = ns.BattleModel(); eq(#m.points, 5, "points read"); eq(#m.rows, 0, "no capture yet")
+ok(FreeRankBattle:IsShown(), "the battleground window is there"); eq(m.wave.left, nil, "no wave before the first death")
+eq(FreeRankCall1:GetAttribute("macrotext1"), "/i Inc Southshore", "the call says the place"); eq(FreeRankCall4:GetAttribute("macrotext1"), "/i Safe Southshore", "safe")
+POIS[2][2] = 22; Fire("AREA_POIS_UPDATED")
+m = ns.BattleModel(); eq(#m.rows, 1, "one capture"); near(m.rows[1].left, 60, 1.1, "a full minute"); ok(m.rows[1].theirs, "taken by the enemy"); ok(not m.rows[1].unsure, "its start was seen")
+Advance(20); near(ns.BattleModel().rows[1].left, 40, 1.1, "counts down")
+POIS[2][2] = 24; Fire("AREA_POIS_UPDATED"); m = ns.BattleModel(); near(m.rows[1].left, 60, 1.1, "taken back: starts again"); ok(not m.rows[1].theirs, "ours now")
+POIS[2][2] = 25; Fire("AREA_POIS_UPDATED"); eq(#ns.BattleModel().rows, 0, "captured: the row leaves")
+for _ = 1, 40 do A, H = A + 10, H + 20; Advance(1) end
+m = ns.BattleModel(); near(m.score.ends, (2000 - H) / 20, 4, "end of the match from the scores"); eq(m.score.who, "H", "and who wins")
+-- death, release, wave
+COMBAT = true
+DEAD, POS = true, { .5, .52 }; Fire("PLAYER_DEAD"); Advance(1); ok(ns.BattleModel().dead, "dead")
+Settle(); RELEASED = nil
+for _, b in ipairs(FindAll(FreeRankBattle, function(f) return f._kind == "Button" and f:IsVisible() end)) do b:Click() end
+ok(RELEASED, "the release button releases")
+GHOST, HEALER = true, 12; Fire("PLAYER_ALIVE"); Fire("AREA_SPIRIT_HEALER_IN_RANGE")
+m = ns.BattleModel(); near(m.wave.left, 12, 0.2, "the healer's countdown"); ok(m.wave.exact, "exact at the graveyard"); eq(m.wave.name, "Blacksmith", "name of the graveyard")
+Advance(12); DEAD, GHOST, HEALER = false, false, 0; Fire("PLAYER_UNGHOST")
+m = ns.BattleModel(); near(m.wave.left, 31.6, 0.5, "the next wave, alive"); ok(not m.wave.exact, "estimated")
+C_DeathInfo = { GetDeathReleasePosition = function() return vec(.5, .52) end }
+Advance(40); DEAD = true; Fire("PLAYER_DEAD"); m = ns.BattleModel(); near(m.wave.left, 2 * 31.6 - 40, 0.6, "waves go on"); eq(m.wave.name, "Blacksmith", "nearest graveyard")
+C_DeathInfo.GetDeathReleasePosition = function() return vec(.1, .1) end
+eq(ns.BattleModel().wave.left, nil, "a graveyard never used: unknown"); DEAD = false; Fire("PLAYER_ALIVE"); COMBAT = false
+NoErrors("battle")
+-- the end
+PTS, HONOR = PTS + 150, HONOR + 1000; ITEMS[20559] = 15
+Fire("PVP_MATCH_COMPLETE", 0, 1200); Advance(3)
+INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(20)
+local list = ns.Char().matches; eq(#list, 1, "one match written"); local w = list[1] or {}
+eq(w.res, "win", "won"); eq(w.rp, 150, "points"); eq(w.honor, 1000, "honor"); eq(w.marks, 3, "marks"); eq(w.k, 12, "kills"); eq(w.dur, 1200, "length"); eq(w.total, nil, "tidied up")
+ok(not FreeRankBattle:IsShown(), "the window leaves with the battleground"); ok(not FreeRankCall1:IsShown(), "and its calls"); ok(FreeRankCard, "the summary came")
+NoErrors("match")
+-- left early
+INSTANCE = 489; Fire("PLAYER_ENTERING_WORLD"); Advance(3)
+Fire("CHAT_MSG_BG_SYSTEM_HORDE", "Bob captured the Alliance flag!"); m = ns.BattleModel(); eq(m.rows[1] and m.rows[1].kind, "flag", "flag timer"); eq(m.score.h, 1, "flags counted")
+INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(20); eq(ns.Char().matches[2].res, "left", "left early")
+
+-- ------------------------------------------------ hidden values: nothing breaks, nothing is invented
+local SECRET = setmetatable({}, { __eq = function() error("compared a secret") end, __lt = function() error("compared a secret") end, __concat = function() error("joined a secret") end, __add = function() error("added a secret") end })
+issecretvalue = function(v) return rawequal(v, SECRET) end
+local progress, zone = C_MajorFactions.GetMajorFactionProgressionInfo, GetSubZoneText
+C_MajorFactions.GetMajorFactionProgressionInfo = function() return SECRET end
+GetSubZoneText = function() return SECRET end
+C_AreaPoiInfo.GetAreaPOIInfo = function() return { name = SECRET, textureIndex = SECRET } end
+C_UIWidgetManager.GetIconAndTextWidgetVisualizationInfo = function() return { text = SECRET } end
+INSTANCE = 529; Fire("PLAYER_ENTERING_WORLD"); Advance(3); Fire("CHAT_MSG_BG_SYSTEM_HORDE", SECRET); Fire("CHAT_MSG_COMBAT_HONOR_GAIN", SECRET); Advance(3)
+m = ns.BattleModel(); eq(m.score, nil, "hidden score"); eq(#m.points, 0, "hidden points"); eq(ns.Context().rank, 8, "the last known rank stays")
+NoErrors("secret values")
+C_MajorFactions.GetMajorFactionProgressionInfo, GetSubZoneText = progress, zone
+INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(20)
+
+-- ------------------------------------------------ zone-in during a fight: the secure buttons wait
+-- ------------------------------------------------ open world
+COMBATLOG_HONORGAIN = "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)"
+Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "Bob dies, honorable kill Rank: Scout (Estimated Honor Points: 12)")
+eq(ns.WorldLog().foes.Bob.k, 1, "a kill"); eq(ns.WorldLog().zones["Hillsbrad Foothills"].k, 1, "in its zone")
+C_DeathRecap = { GetRecapEvents = function() return { { timestamp = time(), sourceGUID = "Player-2-0009", sourceName = "Eve-Realm", overkill = 50 } } end }
+Fire("PLAYER_DEAD"); Advance(1); eq(ns.WorldLog().foes.Eve and ns.WorldLog().foes.Eve.d, 1, "a death, from the recap")
+C_DeathRecap.GetRecapEvents = function() return { { timestamp = time(), sourceGUID = "Creature-0-1", sourceName = "Boar", overkill = 5 } } end
+Fire("PLAYER_DEAD"); Advance(8); eq(ns.WorldLog().weeks[9].d, 1, "killed by a boar: not counted")
+ns.P().enemies = true
+UnitExists, UnitIsPlayer, UnitCanAttack = function(u) return u == "nameplate1" end, function() return true end, function() return true end
+local unitName = UnitName; UnitName = function(u) return u == "nameplate1" and "Eve" or unitName(u) end
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate1"); Advance(0.5); ok(FreeRankToast and FreeRankToast:IsShown(), "an enemy comes near"); UnitName = unitName; NoErrors("world")
+
+-- ------------------------------------------------ sharing
+SENT = nil; ns.Changed(); Advance(400); ns.ShareRank(true); eq(SENT, nil, "off by default: nothing goes out")
+Fire("CHAT_MSG_ADDON", "FreeRank", "R;5000;MAGE;H", "GUILD", "Zed-Realm"); eq(ns.Store().mates, nil, "and nothing is kept")
+ns.P().guild = true; ns.ShareRank(true); eq(SENT and SENT[1][2], "R;10990;ROGUE;H", "on: points, class, side"); eq(SENT[1][3], "GUILD", "to the guild")
+Fire("CHAT_MSG_ADDON", "FreeRank", "R;5000;MAGE;H", "GUILD", "Zed-Realm"); eq(ns.Store().mates.Zed.total, 5000, "a guild mate")
+Fire("CHAT_MSG_ADDON", "FreeRank", "R;999999;MAGE;H", "GUILD", "Bad-Realm"); eq(ns.Store().mates.Bad, nil, "impossible points refused")
+SENT = nil; INSTANCE = 489; Advance(400); ns.ShareRank(true); eq(SENT, nil, "nothing in a battleground"); INSTANCE = nil
+
+-- ------------------------------------------------ every page, every class, both sides, empty and full
+ns.window = nil
+for _, k in ipairs({ "plan", "matches", "gear", "world", "ladder" }) do ns.Toggle(k); Advance(0.2); NoErrors("page " .. k) end
+local class = UnitClass
+for c2 in pairs(ns.SETS) do for _, side in ipairs({ "Horde", "Alliance" }) do
+    UnitClass = function() return c2, c2 end; SIDE = side; ns.Char().gear = { spec = 1, want = { 2, 2, 2, 2, 2, 2, 2, 2 }, acc = { true, true, true }, wpn = {} }
+    ITEMS = {}; ns.Toggle("gear"); NoErrors("gear " .. c2 .. side)
+    eq((ns.GearBill()), 59200 + 16650 + 17250, "bill of a full set, " .. c2 .. side)
+end end
+UnitClass, SIDE = class, nil
+Fill(); for _, k in ipairs({ "plan", "matches", "gear", "world", "ladder" }) do ns.Toggle(k); Advance(0.2); NoErrors("full page " .. k) end
+RANK, PTS = 14, 0; ns.context = nil; ns.Toggle("plan"); NoErrors("rank 14"); eq(ns.Context().plan.n, 0, "nothing left at rank 14"); RANK = 8
+-- the slider and the end of the line
+RANK, PTS = 8, 640; ns.Char().share = 0; ns.context = nil; ns.Toggle("plan"); NoErrors("0 % of wins"); ns.Char().share = 1; ns.context = nil; ns.DrawWindow(); NoErrors("100 % of wins"); ns.Char().share = nil
+-- weekly quests: counted only when the player says so, and nothing is drawn outside the chart
+local canvas = getmetatable(ns.Canvas(UIParent)).__index
+local lineOf, worst = canvas.Line, 0
+canvas.Line = function(self, x1, y1, x2, y2, ...)
+    local w, h = self.f:GetWidth(), self.f:GetHeight()
+    worst = math.max(worst, -math.min(x1, x2), -math.min(y1, y2), math.max(x1, x2) - w, math.max(y1, y2) - h)
+    return lineOf(self, x1, y1, x2, y2, ...)
+end
+local function Redraw() ns.context = nil; ns.DrawWindow(); return ns.Context() end
+QDONE = 96914; RANK, PTS, CAPRANK = 3, 185, 13; ns.P().target, ns.P().perDay = 4, 20; ns.Char().share = 0.5
+local x = Redraw(); eq(x.pool, 0, "quests left out by default"); eq(x.plan.n, math.ceil(1015 / 92.5), "rank 3 to 4 in battlegrounds")
+ns.CountQuest(96915); x = Redraw(); eq(x.pool, 750, "one quest counted"); eq(x.plan.n, 3, "three left with it")
+ns.CountQuests(true); x = Redraw(); eq(x.pool, 4000, "all counted"); eq(x.plan.n, 0, "they are enough"); ok(ns.QuestsCounted(), "the option says so")
+for r = 0, 13 do for _, p2 in ipairs({ 0, 185, 740 }) do for t2 = r + 1, 14 do for _, on in ipairs({ true, false }) do
+    RANK, PTS = r, p2; ns.P().target = t2; ns.CountQuests(on); Redraw()
+end end end end
+NoErrors("every climb"); ok(worst <= 0, "a line leaves the chart by " .. worst)
+canvas.Line = lineOf; QDONE = nil; RANK, PTS = 8, 640; ns.P().target, ns.P().perDay = 14, 12; ns.Char().share = nil; ns.CountQuests(false)
+-- item tooltips: inside the screen, never on one another, beside the window when it fits
+local function Spots(sw, sh, wl, n, tx, h)
+    local win, tile, sizes = { l = wl, r = wl + 1000, t = 700 }, { l = wl + tx, r = wl + tx + 56, t = 600 }, {}
+    for i = 1, n do sizes[i] = { w = i == 1 and 245 or 230, h = (h or 420) - i * 10 } end
+    local out, side, col, beside, over = ns.TipSpots(sw, sh, win, tile, sizes)
+    local name = ("tooltips %dx%d, window at %d, %d boxes, tile %d"):format(sw, sh, wl, n, tx)
+    for i, a in ipairs(out) do
+        ok(a.x >= 0 and a.x + sizes[i].w <= sw and a.y <= sh and a.y - sizes[i].h >= 0, name .. ": box " .. i .. " leaves the screen")
+        ok(over or a.x + sizes[i].w <= tile.l or a.x >= tile.r, name .. ": over the item")
+        if beside then ok(a.x + sizes[i].w <= win.l or a.x >= win.r, name .. ": over the window") end
+        for j = 1, i - 1 do local b = out[j]
+            ok(a.x + sizes[i].w <= b.x or b.x + sizes[j].w <= a.x or a.y <= b.y - sizes[j].h or b.y <= a.y - sizes[i].h, name .. ": boxes overlap")
+        end
+    end
+    return side, col, beside
+end
+for _, s in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 1365, 768 }, { 3440, 1440 } }) do
+    for _, wl in ipairs({ 0, (s[1] - 1000) / 2, s[1] - 1000 }) do for k = 1, 3 do for _, tx in ipairs({ 30, 470, 900 }) do Spots(s[1], s[2], wl, k, tx) end end end
+end
+local side, col, beside = Spots(1920, 1080, 460, 2, 30); eq(side, "left", "near the item"); ok(col and beside, "1920 wide, window in the middle: one above the other, beside the window")
+side, col, beside = Spots(2560, 1440, 780, 3, 900); eq(side, "right", "the other side"); ok(beside and not col, "2560 wide: side by side")
+-- the game's comparison is asked for, again when the item is filled again, and not when turned off
+local asked, post = 0, nil
+Enum.TooltipDataType = { Item = 0 }; TooltipDataProcessor = { AddTooltipPostCall = function(_, f) post = f end }
+ShoppingTooltip1, ShoppingTooltip2 = CreateFrame("Frame", nil, UIParent), CreateFrame("Frame", nil, UIParent)
+for _, t in ipairs({ ShoppingTooltip1, ShoppingTooltip2 }) do t:SetSize(230, 300); t:Hide() end
+GameTooltip.SetItemByID = function(s2) s2:SetSize(240, 380) end
+GameTooltip.GetOwner = function(s2) return s2.who end; GameTooltip.SetOwner = function(s2, o) s2.who = o end
+GameTooltip_ShowCompareItem = function() asked = asked + 1; ShoppingTooltip1:Show() end
+GameTooltip_HideShoppingTooltips = function() ShoppingTooltip1:Hide(); ShoppingTooltip2:Hide() end
+ns.Toggle("gear"); local tile = CreateFrame("Button", nil, ns.window); tile:SetSize(56, 56); tile:SetPoint("TOPLEFT", 40, -90)
+ns.ItemTip(tile, 272474); Advance(0.2); NoErrors("item tooltip"); eq(asked, 1, "comparison asked for"); eq(ShoppingTooltip1:GetAlpha(), 1, "and visible once in place")
+post(GameTooltip); eq(asked, 2, "asked again when the item is filled again"); ns.HideTip(tile); ok(not GameTooltip:IsShown() and not ShoppingTooltip1:IsShown(), "everything closes")
+post(GameTooltip); eq(asked, 2, "the tooltips of others are left alone"); ns.P().compare = false; ns.ItemTip(tile, 272474); eq(asked, 2, "turned off"); ns.HideTip(tile); ns.P().compare = true; NoErrors("tooltips")
+ns.Diagnose(function() end); ns.ToggleOptions(); NoErrors("options"); ok(#ns.ExportMatches() > 500, "export")
+SlashCmdList.FREERANK("test"); Advance(1); ok(ns.demo, "sample"); SlashCmdList.FREERANK("test"); ok(not ns.demo, "sample closed"); NoErrors("commands")
+io.write(("%d checks, %d failed\n"):format(n, bad))
+if bad > 0 then error("tests failed") end

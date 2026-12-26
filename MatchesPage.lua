@@ -1,0 +1,175 @@
+-- FreeRank - Matches: the last results as bars, each battleground's record and points an hour, the best hours, and Exalted.
+
+local ADDON, ns = ...
+local C = ns.C
+local ui, only, shown = {}, nil, {}        -- only: the battleground picked in the table
+local DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
+local SLOTS = { 2, 3, 4, 5, 0, 1 }         -- four hours each: 8, 12, 16, 20, 0, 4
+
+local function DateOf(t)
+    local day = tonumber(date("%w", t))
+    return day == 0 and 7 or day, tonumber(date("%H", t))
+end
+local WORD = { win = "won", loss = "lost", draw = "draw", left = "left early" }
+local function Describe(m)
+    local parts = { ns.MAPS[m.map].name .. ", " .. (WORD[m.res] or m.res) }
+    if ns.MAPS[m.map].noPoints then parts[#parts + 1] = "no rank points here" elseif m.rp then parts[#parts + 1] = "+" .. m.rp .. (m.capped and " (cap reached)" or "") end
+    if m.honor and m.honor > 0 then parts[#parts + 1] = ns.Num(m.honor) .. " Honor" end
+    if m.k then parts[#parts + 1] = m.k .. " kills, " .. (m.d or 0) .. " deaths" end
+    parts[#parts + 1] = math.floor((m.dur or 0) / 60 + 0.5) .. " min"
+    parts[#parts + 1] = ns.Day(m.t) .. " " .. date("%H:%M", m.t)
+    return table.concat(parts, ", ")
+end
+
+local function Title(f, x, y, text) local t = ns.Text(f, 13, C.muted); t:SetPoint("LEFT", f, "TOPLEFT", x, -y); t:SetText(text); return t end
+
+local function Build(f)
+    local g = ns.Canvas(f)
+    g.f:SetPoint("TOPLEFT", 20, -18); g.f:SetPoint("TOPRIGHT", -20, -18); g.f:SetHeight(170)
+    ui.bars, ui.hits = g, {}
+    for i = 1, 40 do
+        local h = CreateFrame("Frame", nil, g.f); h:SetHeight(170)
+        h.over = ns.Fill(h, { 1, 1, 1 }, 0.05); h.over:SetAllPoints(); h.over:Hide()
+        h:EnableMouse(true)
+        h:SetScript("OnEnter", function(self) self.over:Show(); local m = shown[i]; if m then ns.Hint(Describe(m)) end end)
+        h:SetScript("OnLeave", function(self) self.over:Hide(); ns.Hint(nil) end)
+        ui.hits[i] = h
+    end
+
+    Title(f, 260, 214, "Won / lost"); Title(f, 424, 214, "Points / hour")
+    ui.rows = {}
+    for i, key in ipairs(ns.MAP_ORDER) do
+        local r = CreateFrame("Button", nil, f)
+        r:SetSize(556, 40); r:SetPoint("TOPLEFT", 20, -(228 + (i - 1) * 40))
+        local line = ns.Fill(r, C.line, 1, "BORDER"); line:SetPoint("TOPLEFT"); line:SetPoint("TOPRIGHT"); line:SetHeight(1)
+        r.over = ns.Fill(r, { 1, 1, 1 }, 0.03); r.over:SetAllPoints(); r.over:Hide()
+        r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(24, 24); r.icon:SetPoint("LEFT")
+        r.name = ns.Text(r, 15, C.ink); r.name:SetPoint("LEFT", 34, 0); r.name:SetText(ns.MAPS[key].name)
+        r.won = ns.Fill(r, C.steel, 1, "ARTWORK"); r.won:SetHeight(8); r.won:SetPoint("LEFT", 240, 0)
+        r.lost = ns.Fill(r, C.low, 1, "ARTWORK"); r.lost:SetHeight(8)
+        r.wl = ns.Text(r, 14, C.dim, "RIGHT"); r.wl:SetPoint("RIGHT", r, "LEFT", 390, 0)
+        r.bar = ns.Bar(r, 8); r.bar:SetPoint("LEFT", 404, 0); r.bar:SetWidth(106)
+        r.rate = ns.Text(r, 14, C.ink, "RIGHT"); r.rate:SetPoint("RIGHT")
+        r:SetScript("OnEnter", function(self) self.over:Show(); if self.tip then ns.Hint(self.tip) end end)
+        r:SetScript("OnLeave", function(self) self.over:Hide(); ns.Hint(nil) end)
+        r:SetScript("OnClick", function() only = only ~= key and key or nil; ns.DrawWindow() end)
+        ui.rows[key] = r
+    end
+
+    Title(f, 624, 214, "Best hours")
+    ui.heat = ns.Canvas(f)
+    ui.heat.f:SetPoint("TOPLEFT", 624, -228); ui.heat.f:SetPoint("TOPRIGHT", -20, -228); ui.heat.f:SetHeight(180)
+    ui.cells = {}
+
+    Title(f, 20, 420, "Exalted")
+    ui.reps = {}
+    for i, key in ipairs(ns.MAP_ORDER) do
+        local r = CreateFrame("Frame", nil, f)
+        r:SetSize(218, 44); r:SetPoint("TOPLEFT", 20 + (i - 1) * 247, -436)
+        r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(24, 24); r.icon:SetPoint("TOPLEFT")
+        r.num = ns.Text(r, 15, C.ink, "RIGHT"); r.num:SetPoint("RIGHT", r, "TOPRIGHT", 0, -12)
+        r.bar = ns.Bar(r, 4); r.bar:SetPoint("TOPLEFT", 0, -34); r.bar:SetPoint("TOPRIGHT", 0, -34)
+        ns.HintOn(r, function(self) return self.tip end)
+        ui.reps[key] = r
+    end
+    ui.none = ns.Text(f, 15, C.dim, "CENTER"); ui.none:SetPoint("CENTER", g.f, "CENTER")
+    ui.export = ns.Flat(f, "Export", 13, function()
+        local LFP = LibStub("LibFreeProfiles-1.0", true)
+        if LFP then LFP:ShowExport("FreeRank matches", ns.ExportMatches()) end
+    end)
+    ui.export:SetSize(60, 24); ui.export:SetPoint("BOTTOMRIGHT", -12, 8)
+    ui.export.hint = "Your matches as text, to copy into a spreadsheet"
+end
+
+local function Draw(c)
+    local all = ns.Char().matches
+    shown = {}
+    for i = #all, 1, -1 do
+        if not only or all[i].map == only then table.insert(shown, 1, all[i]); if #shown == 40 then break end end
+    end
+    local g = ui.bars
+    g:Reset()
+    local w, zero = g.f:GetWidth(), 120
+    g:Rect(0, 0, w, 1, C.line); g:Rect(0, 169, w, 1, C.line)
+    local step = w / 40
+    local pay = math.max(1, (ns.Pay(all, true)))
+    for i, h in ipairs(ui.hits) do
+        local m = shown[i]
+        h:SetShown(m ~= nil)
+        if m then
+            local x = (i - 1) * step
+            h:ClearAllPoints(); h:SetPoint("TOPLEFT", x, 0); h:SetWidth(step)
+            local share = ns.Clamp((m.rp or 0) / pay, 0, 1.4)
+            if m.res == "win" then
+                local tall = math.max(3, share * 78)
+                g:Rect(x + 1.5, zero - tall, step - 3, tall, m.cta and C.steel or C.muted)
+            else
+                g:Rect(x + 1.5, zero + 2, step - 3, math.max(3, share * 78), C.low)
+            end
+        end
+    end
+    g:Done()
+    ui.none:SetText(#shown == 0 and (only and "No match on this battleground yet" or "Your battlegrounds will be written here, one bar each") or "")
+
+    local stats, top = ns.MapStats(all), 1
+    for _, s in pairs(stats) do top = math.max(top, s.rate) end
+    local cta, won, lost = ns.Cta(), 0, 0
+    for key, r in pairs(ui.rows) do
+        local s = stats[key]
+        won, lost = won + s.won, lost + s.lost
+        ns.SetIcon(r.icon, ns.MapIcon(key))
+        r:SetAlpha(only and only ~= key and 0.4 or 1)
+        local n = s.won + s.lost
+        local full = 96
+        r.won:SetWidth(math.max(0.01, n > 0 and s.won / n * (full - 2) or 0)); r.won:SetShown(s.won > 0)
+        r.lost:ClearAllPoints(); r.lost:SetPoint("LEFT", 240 + (n > 0 and s.won / n * (full - 2) + (s.won > 0 and 2 or 0) or 0), 0)
+        r.lost:SetWidth(math.max(0.01, n > 0 and s.lost / n * (full - 2) or 0)); r.lost:SetShown(s.lost > 0)
+        r.wl:SetText(n > 0 and (s.won .. " / " .. s.lost) or "-")
+        local color = key == cta and C.accent or C.steel
+        r.bar.fill:SetVertexColor(unpack(color)); r.bar:Set(s.rate / top)
+        r.rate:SetText(s.rate > 0 and ns.Num(s.rate) or "-")
+        r.tip = n > 0 and ("%s: %d%% won%s%s. Click to see only this one"):format(ns.MAPS[key].name, math.floor(s.won / n * 100 + 0.5),
+            s.d > 0 and (", %.1f kills a death"):format(s.k / s.d) or "", key == cta and ", Call to Arms this week" or "") or ns.MAPS[key].name .. ": not played yet"
+    end
+
+    local h = ui.heat
+    h:Reset()
+    local hw = h.f:GetWidth()
+    local cw = (hw - 34) / 7
+    local rates, best = ns.Heat(all, DateOf)
+    for d = 1, 7 do h:Text(34 + (d - 0.5) * cw, 12, DAYS[d], 13, C.muted, "CENTER") end
+    for y, slot in ipairs(SLOTS) do
+        h:Text(0, 26 + (y - 0.5) * 23, ("%02dh"):format(slot * 4), 13, C.muted)
+        for d = 1, 7 do
+            local cell = rates[d * 10 + slot]
+            h:Rect(34 + (d - 1) * cw + 1, 26 + (y - 1) * 23 + 1, cw - 2, 21, C.steel, cell and best > 0 and 0.15 + 0.85 * cell.rate / best or 0.05)
+            local id = d * 10 + slot
+            local hit = ui.cells[id]
+            if not hit then
+                hit = CreateFrame("Frame", nil, h.f)
+                hit:SetSize(cw, 23); hit:SetPoint("TOPLEFT", 34 + (d - 1) * cw, -(26 + (y - 1) * 23))
+                ns.HintOn(hit, function(self)
+                    local v = self.cell
+                    return ("%s, %d to %dh: %s"):format(DAYS[d], slot * 4, slot * 4 + 4, v and (ns.Num(v.rate) .. " points an hour over " .. v.n .. (v.n == 1 and " battleground" or " battlegrounds")) or "nothing yet")
+                end)
+                ui.cells[id] = hit
+            end
+            hit.cell = cell
+        end
+    end
+    h:Done()
+
+    for key, r in pairs(ui.reps) do
+        local standing, name = ns.RepOf(key)
+        ns.SetIcon(r.icon, ns.MapIcon(key))
+        local n = ns.ToExalted(all, key, standing)
+        r.num:SetText(not standing and "-" or standing >= 42000 and "done" or n and ("%d to play"):format(n) or ns.Num(42000 - standing) .. " left")
+        r.num:SetTextColor(unpack(standing and standing < 42000 and C.ink or C.muted))
+        r.bar:Set(standing and ns.Clamp(standing / 42000, 0, 1) or 0)
+        r.tip = (name or ns.MAPS[key].name) .. ": " .. (standing and ns.Num(standing) .. " / 42,000 to Exalted" .. (n and n > 0 and ", from what your last matches here gave" or "") or "reputation unknown")
+    end
+    ns.Foot(#all == 0 and "Points, Honor, marks and reputation are measured before and after each battleground" or "One bar a battleground: won above the line, lost below, tall as its points",
+        #all > 0 and ("%d won, %d lost"):format(won, lost) or "")
+end
+
+ns.AddPage("matches", "Matches", { build = Build, draw = Draw, empty = true })

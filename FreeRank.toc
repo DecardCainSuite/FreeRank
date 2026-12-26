@@ -1,0 +1,39 @@
+## Interface: 16001
+## Title: FreeRank
+## Notes: Plans your climb to PvP rank 14: battlegrounds left, weekly cap, Call to Arms, match history, capture and resurrection timers. /frk
+## Category: PvP
+## Author: DecardCain
+## Version: 0.1.3
+## X-Curse-Project-ID: 1904812
+## IconTexture: Interface\AddOns\FreeRank\Media\icon
+## OptionalDeps: FreeHub, LibSharedMedia-3.0, SharedMediaAdditionalFonts
+## SavedVariables: FreeRankDB
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+Libs\LibFreeMedia-1.0\LibFreeMedia-1.0.lua
+Libs\LibFreeProfiles-1.0\LibFreeProfiles-1.0.lua
+Libs\LibFreeUI-1.0\LibFreeUI-1.0.lua
+
+Data.lua
+GearData.lua
+Logic.lua
+Core.lua
+Calendar.lua
+Rank.lua
+Matches.lua
+Battle.lua
+World.lua
+Ladder.lua
+Draw.lua
+Window.lua
+PlanPage.lua
+MatchesPage.lua
+GearPage.lua
+SocialPages.lua
+Overlay.lua
+BattleFrame.lua
+Options.lua
+Minimap.lua

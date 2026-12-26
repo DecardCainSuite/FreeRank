@@ -1,0 +1,108 @@
+-- FreeRank: the game's API for this addon with a made-up character, then the scenes.
+time = function() return 1798135200 + 86400 * 1.7 + math.floor(NOW) end          -- 26/12/2026 10:48
+date = function(f, t) return os.date("!" .. (f or "%c"), t or time()) end
+function GetServerTime() return time() end
+function UnitClass(u) return "Rogue", "ROGUE" end
+function UnitLevel() return 60 end
+function UnitSex() return 2 end
+function UnitFactionGroup() return SIDE or "Horde" end
+function UnitIsDeadOrGhost() return DEAD or false end
+function UnitIsGhost() return GHOST or false end
+function UnitIsPlayer() return false end
+function UnitCanAttack() return false end
+function GetGuildInfo() return nil end
+function GetText(k) return ({ PVP_RANK_12_0 = "Champion", PVP_RANK_13_0 = "Stone Guard" })[k] or "Blood Guard" end
+Enum = { PvPRanks = { Rank_1 = 5 } }
+function IsInInstance() return INSTANCE ~= nil, INSTANCE and "pvp" or "none" end
+function GetInstanceInfo() if INSTANCE then return "", "pvp", 0, "", 0, 0, false, INSTANCE end return "Kalimdor", "none", 0, "", 0, 0, false, 1 end
+function GetRealZoneText() return "Hillsbrad Foothills" end
+function GetSubZoneText() return SUBZONE or "Southshore" end
+function GetBattlefieldWinner() return nil end
+function GetNumBattlefieldScores() return 0 end
+function RequestBattlefieldScoreData() end
+function RepopMe() RELEASED = true end
+function GetAreaSpiritHealerTime() return HEALER or 0 end
+SOUNDKIT = { RAID_WARNING = 1 }
+RANK, PTS, WEEKNO, CAPRANK, HONOR = 8, 640, 8, 13, 11240
+C_MajorFactions = { GetMajorFactionProgressionInfo = function() return { renownLevel = RANK, renownReputationEarned = PTS, renownLevelThreshold = 1950, weekNumber = WEEKNO, currentWeekProgressiveMaxLevel = CAPRANK, previousWeekProgressiveMaxLevel = 12, maxLevel = 14 } end }
+local function vec(x, y) return { GetXY = function() return x, y end } end
+C_DateAndTime = { GetSecondsUntilWeeklyReset = function() return 3 * 86400 + 17 * 3600 end,
+    GetCurrentCalendarTime = function() local d = os.date("!*t", time() + 3600); return { year = d.year, month = d.month, monthDay = d.day, hour = d.hour, minute = d.min } end }
+C_CurrencyInfo = { GetCurrencyInfo = function() return { quantity = HONOR, maxQuantity = 25000 } end }
+C_SeasonInfo = { GetTimeUntilCurrentPVPSeasonEnd = function() return 0 end }
+C_Map = { GetMapInfo = function() return nil end, GetBestMapForUnit = function() return nil end, GetPlayerMapPosition = function() return POS and vec(POS[1], POS[2]) end }
+C_Item = { GetItemCount = function(id) return (ITEMS or {})[id] or 0 end, GetItemIconByID = function() return nil end }
+ITEMS = { [274895] = 3, [20559] = 12, [20558] = 14, [20560] = 6, [272478] = 0, [272474] = 1 }
+C_Reputation = { GetFactionDataByID = function(id) local v = ({ [889] = 33600, [510] = 26800, [2798] = 18400, [729] = 4200 })[id]; return v and { currentStanding = v, name = "Faction" } end }
+C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id <= (QDONE or 96916) end, IsOnQuest = function(id) return id == 96917 or id == 96918 end,
+    ReadyForTurnIn = function(id) return id == 96917 end, GetQuestObjectives = function() return { { text = "18/25 kills" } } end, GetTitleForQuestID = function() return nil end }
+C_Minimap = { GetPOITextureCoords = function(i) local x, y = i % 14 * 18, math.floor(i / 14) * 18; return x / 256, (x + 18) / 256, y / 512, (y + 18) / 512 end }
+C_ChatInfo = { RegisterAddonMessagePrefix = function() return true end, SendAddonMessage = function(p, m, ch) SENT = SENT or {}; SENT[#SENT + 1] = { p, m, ch }; return 0 end, InChatMessagingLockdown = function() return false end }
+
+-- 48 made-up matches, then other characters, guild mates and fights
+function Fill()
+    local char = ns.Char()
+    for i = 0, 47 do
+        local x = (i * 37 + 11) % 100
+        local map = i % 12 == 7 and "v" or ({ "w", "w", "a", "d", "a", "w", "d", "a" })[i % 8 + 1]
+        local won = (i * 7) % 13 < 7
+        local t = time() - (47 - i) * 5.3 * 3600
+        local cta = ns.Cta(t) == map
+        char.matches[i + 1] = { t = t, map = map, cta = cta, res = won and "win" or "loss", dur = (12 + x % 17) * 60, rp = map == "v" and 0 or won and (cta and 150 or 100) or (cta and 35 or 25),
+            honor = (won and 900 or 420) + x * 3, k = 9 + x % 26, d = 1 + x % 8, marks = won and 3 or 1, rep = won and 180 or 60 }
+    end
+    char.gear = { spec = 1, want = { [1] = 1, [3] = 1, [4] = 2, [6] = 2 }, acc = {}, wpn = {} }
+    local db = ns.Store()
+    db.chars["Player-1-2"] = { name = "Ashbringer", class = "MAGE", side = "H", matches = {}, weeks = {}, rank = { total = 4310, season = char.rank.season } }
+    db.mates = { ["Guildmate A"] = { total = 17500, class = "WARRIOR", side = "H", t = time() }, ["Guildmate B"] = { total = 12650, class = "SHAMAN", side = "H", t = time() }, ["Guildmate C"] = { total = 7450, class = "PRIEST", side = "H", t = time() } }
+    ns.P().guild = true
+    char.world = { zones = { ["Hillsbrad Foothills"] = { k = 42, d = 11 }, ["Stranglethorn Vale"] = { k = 31, d = 14 }, ["Ashenvale"] = { k = 18, d = 3 } }, weeks = { [9] = { k = 31, d = 8 } },
+        foes = { ["Example Rogue"] = { k = 1, d = 4, t = time() - 7200, zone = "Booty Bay", class = "ROGUE", level = 60 }, ["Example Mage"] = { k = 2, d = 2, t = time() - 90000, zone = "Tarren Mill", class = "MAGE" }, ["Example Warrior"] = { k = 3, d = 1, t = time() - 400000, zone = "Ashenvale", class = "WARRIOR" } } }
+    ns.context = nil
+end
+ns.IsMinimapShown = function() return true end          -- render.py leaves the minimap button out
+-- Alterac Valley played by the addon itself: the map's icons change, the timers follow
+local AV = { { "Dun Baldar North Bunker", 11 }, { "Dun Baldar South Bunker", 11 }, { "Icewing Bunker", 11 }, { "Stonehearth Bunker", 6 }, { "Iceblood Tower", 10 }, { "Tower Point", 10 },
+    { "East Frostwolf Tower", 10 }, { "West Frostwolf Tower", 10 }, { "Stormpike Aid Station", 15 }, { "Stormpike Graveyard", 15 }, { "Stonehearth Graveyard", 15 }, { "Snowfall Graveyard", 13 },
+    { "Iceblood Graveyard", 13 }, { "Frostwolf Graveyard", 13 }, { "Frostwolf Relief Hut", 13 } }
+function Alterac()
+    ns.demo = nil
+    local wasPOI = C_AreaPoiInfo
+    C_AreaPoiInfo = { GetAreaPOIForMap = function() local t = {}; for i in ipairs(AV) do t[i] = i end return t end,
+        GetAreaPOIInfo = function(_, i) return { name = AV[i][1], textureIndex = AV[i][2], position = vec(0.4 + i * 0.01, i / 16) } end, GetAreaPOISecondsLeft = function() return nil end }
+    INSTANCE = 30; Fire("PLAYER_ENTERING_WORLD"); Advance(3)
+    local function take(i, icon, wait) AV[i][2] = icon; Fire("AREA_POIS_UPDATED"); Advance(wait) end
+    take(3, 12, 96); take(8, 9, 71); take(10, 14, 48); take(13, 4, 22)
+    ns.DrawBattle()
+    return FreeRankBattleAnchor, FreeRankBattle
+end
+local filled
+local function Open(key) if not filled then filled = true; Fill() end ns.demo = nil; if ns.WindowShown() then ns.Toggle(key) else ns.Toggle(key) end Advance(0.2); Settle(); ns.context = nil; ns.DrawWindow(); return ns.window end
+SCENES = {
+    { "plan", function() return Open("plan") end },
+    { "matches", function() return Open("matches") end },
+    { "gear", function() return Open("gear") end },
+    { "gear_druid", function() local c = UnitClass; UnitClass = function() return "Druid", "DRUID" end; ns.Char().gear.spec = 2; ns.context = nil; ns.DrawWindow(); UnitClass = c; return ns.window end },
+    { "gear_priest", function() local c = UnitClass; UnitClass = function() return "Priest", "PRIEST" end; ns.Char().gear.spec = 1; ns.context = nil; ns.DrawWindow(); UnitClass = c; return ns.window end },
+    { "world", function() return Open("world") end },
+    { "ladder", function() return Open("ladder") end },
+    { "plan_low", function() Open("plan"); RANK, PTS, CAPRANK = 0, 120, 3; ns.context = nil; ns.DrawWindow(); return ns.window end },
+    { "plan_cap", function() RANK, PTS, CAPRANK = 8, 640, 8; PTS = 0; ns.context = nil; ns.DrawWindow(); RANK, PTS, CAPRANK = 8, 640, 13; return ns.window end },
+    { "plan_r3", function() RANK, PTS, CAPRANK, HONOR = 3, 185, 13, 11240; WEEKNO = 8; QDONE = 96914; ns.P().target, ns.P().perDay = 4, 20; ns.Char().share = 0.5; ns.context = nil; ns.DrawWindow(); return ns.window end },
+    { "plan_r3_quests", function() ns.CountQuests(true); ns.context = nil; ns.DrawWindow(); return ns.window end },
+    { "plan_r3_one", function() ns.CountQuests(false); ns.CountQuest(96915); ns.context = nil; ns.DrawWindow(); return ns.window end },
+    { "plan_r3_win", function() ns.CountQuests(false); PTS = 1100; ns.context = nil; ns.DrawWindow(); return ns.window end },
+    { "plan_next", function() PTS = 185; ns.P().target, ns.P().perDay = 6, 20; ns.CountQuests(false); ns.CountQuest(96915); ns.context = nil; ns.DrawWindow(); return ns.window end },
+    { "plan_r3_far", function() PTS = 185; ns.P().target = 14; ns.CountQuests(true); ns.context = nil; ns.DrawWindow(); RANK, PTS, QDONE = 8, 640, nil; ns.P().target, ns.P().perDay = 14, 12; ns.Char().share = nil; ns.CountQuests(false); return ns.window end },
+    { "bar", function() ns.window:Hide(); ns.Changed(); Advance(0.2); return FreeRankBar end },
+    { "card", function() ns.ShowCard({ map = "w", res = "win", rp = 150, honor = 1104, marks = 3, k = 21, d = 4, dur = 1380 }); return FreeRankCard end },
+    { "toast", function() ns.Toast(ns.RankIcon(9), "Rank 9", "Centurion"); Advance(1); return FreeRankToast end },
+    { "battle", function() ns.BattleDemo("a"); Advance(24); return FreeRankBattleAnchor, FreeRankBattle end, pad = 10 },
+    { "battle_dead", function() ns.BattleDemo("a", "dead"); Advance(15.5); return FreeRankBattleAnchor, FreeRankBattle end, pad = 10 },
+    { "alterac", function() return Alterac() end, pad = 10 },
+    { "alterac_late", function() Fire("PLAYER_LEAVING_WORLD"); INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(1); Advance(3000); INSTANCE = 30; Fire("PLAYER_ENTERING_WORLD"); Advance(125); ns.DrawBattle(); return FreeRankBattleAnchor, FreeRankBattle end, pad = 10 },
+    { "options", function() INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(1); ns.demo = nil; ns.BattleChanged(); ns.BuildOptions(); ns.hub.frame:Show(); ns.hub:Refresh(); return ns.hub.frame end },
+    { "options_bg", function() ns.hub:Select("battle"); return ns.hub.frame end },
+    { "options_calls", function() ns.hub:Select("calls"); return ns.hub.frame end },
+    { "options_world", function() ns.hub:Select("world"); return ns.hub.frame end },
+}
