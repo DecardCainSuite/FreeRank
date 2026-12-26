@@ -1,6 +1,7 @@
 ## FreeRank 0.1.5
 
 - **Reputation in Matches**: for each battleground, your standing, how many battlegrounds are left to the next one and to Exalted, and what one gives you on average.
+- **Click** a reputation to count to the standing after: Friendly, Honored, Revered, Exalted, then back.
 - The average uses your last 20 battlegrounds played from start to end. Those you left, joined late, or handed a quest in during are set aside. Three are needed for a first estimate; those already recorded count.
 - The bars can show the **reputation** of each battleground instead of its points, and the export has a reputation column.
 

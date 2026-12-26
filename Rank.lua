@@ -221,7 +221,8 @@ function ns.RepOf(key)
     local f = Faction(key)
     return ns.Field(f, "currentStanding"), ns.Field(f, "name")
 end
--- The standing with a battleground's faction: { now, name, label, floor, goal, next }; no goal once Exalted, nil when unknown.
+-- The standing with a battleground's faction: { now, name, label, floor, goals }, goals = the standings
+-- still ahead, { at, label } each, Exalted last and none left once there; nil when unknown.
 local LABELS = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
 local STARTS = { [4] = 0, [5] = 3000, [6] = 9000, [7] = 21000, [8] = 42000 }
 local function Label(reaction) return ns.Plain(_G["FACTION_STANDING_LABEL" .. reaction]) or LABELS[reaction] end
@@ -233,11 +234,13 @@ function ns.RepInfo(key)
         reaction = 4
         for i = 5, 8 do if now >= STARTS[i] then reaction = i end end
     end
-    local out = { now = now, name = ns.Field(f, "name"), label = Label(reaction) }
+    local out = { now = now, name = ns.Field(f, "name"), label = Label(reaction), goals = {} }
     if reaction < 8 then
         out.floor = ns.Field(f, "currentReactionThreshold") or STARTS[reaction] or now
-        out.goal = ns.Field(f, "nextReactionThreshold") or STARTS[reaction + 1]
-        out.next = Label(reaction + 1)
+        for i = reaction + 1, 8 do
+            local at = i == reaction + 1 and ns.Field(f, "nextReactionThreshold") or STARTS[i]
+            if at then out.goals[#out.goals + 1] = { at = at, label = Label(i) } end
+        end
     end
     return out
 end

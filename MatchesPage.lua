@@ -3,6 +3,7 @@
 local ADDON, ns = ...
 local C = ns.C
 local ui, only, shown = {}, nil, {}        -- only: the battleground picked in the table
+local aim = {}                             -- the standing each battleground counts to, by its name; the next one by default
 local mode = "rp"                          -- what the bars show: rank points or reputation
 local DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 local SLOTS = { 2, 3, 4, 5, 0, 1 }         -- four hours each: 8, 12, 16, 20, 0, 4
@@ -72,9 +73,9 @@ local function Build(f)
     ui.cells = {}
 
     Title(f, 20, 420, "Reputation, battlegrounds left")
-    ui.reps = {}
+    ui.reps = {}; ns.repCells = ui.reps
     for i, key in ipairs(ns.MAP_ORDER) do
-        local r = CreateFrame("Frame", nil, f)
+        local r = CreateFrame("Button", nil, f)
         r:SetSize(218, 66); r:SetPoint("TOPLEFT", 20 + (i - 1) * 247, -436)
         r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(24, 24); r.icon:SetPoint("TOPLEFT")
         r.label = ns.Text(r, 15, C.ink); r.label:SetPoint("LEFT", r, "TOPLEFT", 34, -12)
@@ -82,7 +83,17 @@ local function Build(f)
         r.bar = ns.Bar(r, 4); r.bar:SetPoint("TOPLEFT", 0, -34); r.bar:SetPoint("TOPRIGHT", 0, -34)
         r.avg = ns.Text(r, 13, C.muted); r.avg:SetPoint("LEFT", r, "TOPLEFT", 0, -52)
         r.far = ns.Text(r, 13, C.dim, "RIGHT"); r.far:SetPoint("RIGHT", r, "TOPRIGHT", 0, -52)
+        r.over = ns.Fill(r, { 1, 1, 1 }, 0.03); r.over:SetPoint("TOPLEFT", -8, 6); r.over:SetPoint("BOTTOMRIGHT", 8, -2); r.over:Hide()
         ns.HintOn(r, function(self) return self.tip end)
+        r:HookScript("OnEnter", function(self) self.over:SetShown(#(self.goals or {}) > 1) end)
+        r:HookScript("OnLeave", function(self) self.over:Hide() end)
+        -- a click counts to the standing after, then back to the first
+        r:SetScript("OnClick", function(self)
+            local goals = self.goals or {}
+            if #goals < 2 then return end
+            aim[key] = goals[self.at % #goals + 1].label
+            ns.DrawWindow(); ns.Hint(self.tip)
+        end)
         ui.reps[key] = r
     end
     ui.none = ns.Text(f, 15, C.dim, "CENTER"); ui.none:SetPoint("CENTER", g.f, "CENTER")
@@ -180,16 +191,20 @@ local function Draw(c)
         local info, s = ns.RepInfo(key), ns.RepStats(all, key)
         local tip = { (info and info.name) or ns.MAPS[key].name }
         local label, num, far, avg, bar = "-", "", "", "", 0
+        r.goals, r.at = nil, 1
         if info then
             label = info.label
-            if not info.goal then
+            r.goals, r.at = info.goals, 1
+            for i, g in ipairs(info.goals) do if g.label == aim[key] then r.at = i end end
+            local goal, last = info.goals[r.at], info.goals[#info.goals]
+            if not goal then
                 num, bar, tip[2] = "done", 1, "Exalted"
             else
-                local n = ns.RepLeft(s.avg, info.now, info.goal)
-                bar = info.goal > info.floor and ns.Clamp((info.now - info.floor) / (info.goal - info.floor), 0, 1) or 0
-                num = n and (ns.Num(n) .. " to " .. info.next) or ns.Num(info.goal - info.now) .. " rep left"
-                if n and info.goal < ns.EXALTED then far = ns.Num(ns.RepLeft(s.avg, info.now, ns.EXALTED)) .. " to Exalted" end
-                tip[2] = ("%s / %s %s"):format(ns.Num(info.now - info.floor), ns.Num(info.goal - info.floor), label)
+                local n = ns.RepLeft(s.avg, info.now, goal.at)
+                bar = goal.at > info.floor and ns.Clamp((info.now - info.floor) / (goal.at - info.floor), 0, 1) or 0
+                num = (n and ns.Num(n) or ns.Num(goal.at - info.now) .. " rep") .. " to " .. goal.label
+                if n and goal ~= last then far = ns.Num(ns.RepLeft(s.avg, info.now, last.at)) .. " to " .. last.label end
+                tip[2] = ("%s / %s %s"):format(ns.Num(info.now - info.floor), ns.Num(info.goals[1].at - info.floor), label)
                 if s.avg then
                     avg = "+" .. ns.Num(s.avg) .. " each"
                     tip[3] = ("+%s on average over your last %d here"):format(ns.Num(s.avg), s.n)
@@ -199,13 +214,14 @@ local function Draw(c)
                     avg = more .. " more to estimate"
                     tip[3] = ("play %d more from start to end for an estimate"):format(more)
                 end
+                if #info.goals > 1 then tip[#tip + 1] = "click for the next standing" end
                 if s.aside > 0 then tip[#tip + 1] = s.aside .. " set aside (left, joined late or quest)" end
             end
         else
             tip[2] = "reputation unknown"
         end
         r.label:SetText(label); r.num:SetText(num); r.avg:SetText(avg); r.far:SetText(far)
-        r.label:SetTextColor(unpack(info and info.goal and C.ink or C.muted)); r.num:SetTextColor(unpack(s.avg and info and info.goal and C.ink or C.muted))
+        r.label:SetTextColor(unpack(info and info.goals[1] and C.ink or C.muted)); r.num:SetTextColor(unpack(s.avg and info and info.goals[1] and C.ink or C.muted))
         r.bar:Set(bar)
         r.tip = table.concat(tip, ", ")
     end

@@ -85,6 +85,7 @@ SCENES = {
     { "matches_rep", function() Open("matches"); ns.MatchesMode("rep"); return ns.window end },
     { "matches_few", function() local all = ns.Char().matches; ns.Char().matches = { { t = time() - 9000, map = "v", res = "loss", dur = 732, rp = 0, rep = 1231, honor = 260, k = 23, d = 2 }, { t = time() - 7800, map = "v", res = "loss", dur = 715, rp = 0, rep = 1092, honor = 228, k = 34, d = 0 } }
         ns.MatchesMode("rp"); ns.DrawWindow(); ns.Char().matches = all; return ns.window end },
+    { "matches_click", function() local r = ns.repCells; REPS = { [889] = 33600, [510] = 12800, [2798] = 1200, [729] = 1200 }; ns.DrawWindow(); r.d:GetScript("OnClick")(r.d); r.v:GetScript("OnClick")(r.v); r.v:GetScript("OnClick")(r.v); r.a:GetScript("OnEnter")(r.a); REPS = nil; return ns.window end },
     { "gear", function() return Open("gear") end },
     { "gear_druid", function() local c = UnitClass; UnitClass = function() return "Druid", "DRUID" end; ns.Char().gear.spec = 2; ns.context = nil; ns.DrawWindow(); UnitClass = c; return ns.window end },
     { "gear_priest", function() local c = UnitClass; UnitClass = function() return "Priest", "PRIEST" end; ns.Char().gear.spec = 1; ns.context = nil; ns.DrawWindow(); UnitClass = c; return ns.window end },
