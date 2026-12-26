@@ -8,6 +8,9 @@ local hub = UI:New({ name = "FreeRankOptions", title = "FreeRank", sub = "Settin
                      addon = ADDON, icon = M .. "icon", circle = M .. "circle", shadow = M .. "shadow", w = 860, h = 640 })
 hub.o.tabs = { { "general", "General" }, { "battle", "Battlegrounds" }, { "calls", "Quick calls" }, { "world", "World and sharing" }, { "profiles", "Profiles" } }
 
+-- a window opened from here shows in front of Free Hub (1.12), not behind it
+local function Front(f) if FreeHub and FreeHub.BringToFront then FreeHub:BringToFront(f) end end
+
 local function Build()
     if hub.frame then return end
     local pages = hub:Build()
@@ -16,7 +19,7 @@ local function Build()
     end
     local c = hub:Column(pages.general)
     c:Section("On screen")
-    c:Buttons({ { "Open the plan", function() ns.Toggle("plan") end, true, 130 } }, true)
+    c:Buttons({ { "Open the plan", function() ns.Toggle("plan"); Front(ns.window) end, true, 130 } }, true)
     switch(c, "Compact bar", "bar")
     c:Switch("Minimap button", function() return ns.IsMinimapShown() end, function(v) ns.SetMinimapShown(v); hub:Refresh() end)
     switch(c, "Button on the game's PvP page", "pvpButton")
@@ -41,7 +44,7 @@ local function Build()
 
     local b = hub:Column(pages.battle)
     b:Section("Battleground window")
-    b:Buttons({ { "Show a sample", function() ns.BattleDemo() end, true, 130 },
+    b:Buttons({ { "Show a sample", function() ns.BattleDemo(); Front(FreeRankBattle) end, true, 130 },
         { "Back to the default place", function() if not InCombatLockdown() then ns.P().pos.battle = nil; ns.ResetBattle() end end, false, 180 } }, true)
     switch(b, "Battleground window", "battle", function() ns.BattleChanged() end)
     switch(b, "Score and time left", "score")

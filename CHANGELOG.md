@@ -1,3 +1,8 @@
+## FreeRank 0.1.4
+
+- **Narrower options**: rows, tabs and the side list are tighter, so the options fit in a much smaller Free Hub window.
+- **Open the plan** and **Show a sample** open their window in front of Free Hub, not behind it.
+
 ## FreeRank 0.1.3
 
 First public version.
