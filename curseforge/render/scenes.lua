@@ -33,7 +33,8 @@ C_SeasonInfo = { GetTimeUntilCurrentPVPSeasonEnd = function() return 0 end }
 C_Map = { GetMapInfo = function() return nil end, GetBestMapForUnit = function() return nil end, GetPlayerMapPosition = function() return POS and vec(POS[1], POS[2]) end }
 C_Item = { GetItemCount = function(id) return (ITEMS or {})[id] or 0 end, GetItemIconByID = function() return nil end }
 ITEMS = { [274895] = 3, [20559] = 12, [20558] = 14, [20560] = 6, [272478] = 0, [272474] = 1 }
-C_Reputation = { GetFactionDataByID = function(id) local v = ({ [889] = 33600, [510] = 26800, [2798] = 18400, [729] = 4200 })[id]; return v and { currentStanding = v, name = "Faction" } end }
+REPNAMES = { [889] = "Warsong Outriders", [510] = "The Defilers", [2798] = "Darkspear Islands", [729] = "Frostwolf Clan" }
+C_Reputation = { GetFactionDataByID = function(id) local v = (REPS or { [889] = 33600, [510] = 12800, [2798] = 42600, [729] = 4200 })[id]; return v and { currentStanding = v, name = REPNAMES[id], reaction = v >= 42000 and 8 or v >= 21000 and 7 or v >= 9000 and 6 or v >= 3000 and 5 or 4 } end }
 C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id <= (QDONE or 96916) end, IsOnQuest = function(id) return id == 96917 or id == 96918 end,
     ReadyForTurnIn = function(id) return id == 96917 end, GetQuestObjectives = function() return { { text = "18/25 kills" } } end, GetTitleForQuestID = function() return nil end }
 C_Minimap = { GetPOITextureCoords = function(i) local x, y = i % 14 * 18, math.floor(i / 14) * 18; return x / 256, (x + 18) / 256, y / 512, (y + 18) / 512 end }
@@ -49,7 +50,7 @@ function Fill()
         local t = time() - (47 - i) * 5.3 * 3600
         local cta = ns.Cta(t) == map
         char.matches[i + 1] = { t = t, map = map, cta = cta, res = won and "win" or "loss", dur = (12 + x % 17) * 60, rp = map == "v" and 0 or won and (cta and 150 or 100) or (cta and 35 or 25),
-            honor = (won and 900 or 420) + x * 3, k = 9 + x % 26, d = 1 + x % 8, marks = won and 3 or 1, rep = won and 180 or 60 }
+            honor = (won and 900 or 420) + x * 3, k = 9 + x % 26, d = 1 + x % 8, marks = won and 3 or 1, rep = map == "v" and (won and 1840 or 1090) + x * 3 or (won and 170 or 60) + x % 5 * 10, late = i % 17 == 4 or nil }
     end
     char.gear = { spec = 1, want = { [1] = 1, [3] = 1, [4] = 2, [6] = 2 }, acc = {}, wpn = {} }
     local db = ns.Store()
@@ -81,6 +82,9 @@ local function Open(key) if not filled then filled = true; Fill() end ns.demo = 
 SCENES = {
     { "plan", function() return Open("plan") end },
     { "matches", function() return Open("matches") end },
+    { "matches_rep", function() Open("matches"); ns.MatchesMode("rep"); return ns.window end },
+    { "matches_few", function() local all = ns.Char().matches; ns.Char().matches = { { t = time() - 9000, map = "v", res = "loss", dur = 732, rp = 0, rep = 1231, honor = 260, k = 23, d = 2 }, { t = time() - 7800, map = "v", res = "loss", dur = 715, rp = 0, rep = 1092, honor = 228, k = 34, d = 0 } }
+        ns.MatchesMode("rp"); ns.DrawWindow(); ns.Char().matches = all; return ns.window end },
     { "gear", function() return Open("gear") end },
     { "gear_druid", function() local c = UnitClass; UnitClass = function() return "Druid", "DRUID" end; ns.Char().gear.spec = 2; ns.context = nil; ns.DrawWindow(); UnitClass = c; return ns.window end },
     { "gear_priest", function() local c = UnitClass; UnitClass = function() return "Priest", "PRIEST" end; ns.Char().gear.spec = 1; ns.context = nil; ns.DrawWindow(); UnitClass = c; return ns.window end },

@@ -46,7 +46,7 @@ FreeRank answers one question: **how many battlegrounds are left until rank 14**
 ## Matches
 
 - Each battleground is written down with the rank points, Honor, marks and reputation it really gave.
-- Points an hour by battleground, your best hours, battlegrounds left to Exalted, export.
+- Points an hour by battleground, your best hours, reputation of each battleground with the ones left to the next standing and to Exalted, export.
 
 ## Gear
 

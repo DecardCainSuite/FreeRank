@@ -200,17 +200,37 @@ function ns.Heat(matches, dateOf)
     return out, top
 end
 
--- battlegrounds left to Exalted: the median reputation of the last measured matches on this map; nil until three are known
-function ns.ToExalted(matches, key, standing)
-    local got = {}
+-- What a battleground gives in reputation: the average of the last 20 played from start to end on this map. Set aside:
+-- left early, joined late (m.late), a quest or marks handed in meanwhile (m.quest). { n, avg, win, loss, aside };
+-- avg stays nil until ns.REP_MIN are known.
+ns.REP_MIN, ns.EXALTED = 3, 42000
+function ns.RepCounts(m) return m.rep ~= nil and m.res ~= "left" and not m.late and not m.quest end
+function ns.RepStats(matches, key)
+    local s, sum, by = { n = 0, aside = 0 }, 0, { win = { 0, 0 }, loss = { 0, 0 } }
     for i = #matches, 1, -1 do
         local m = matches[i]
-        if m.map == key and m.rep and m.rep > 0 and #got < 10 then got[#got + 1] = m.rep end
+        if m.map == key and m.rep then
+            if ns.RepCounts(m) then
+                s.n, sum = s.n + 1, sum + m.rep
+                local b = by[m.res]
+                if b then b[1], b[2] = b[1] + 1, b[2] + m.rep end
+                if s.n == 20 then break end
+            else
+                s.aside = s.aside + 1
+            end
+        end
     end
-    if not standing then return nil end
-    if standing >= 42000 then return 0 end
-    if #got < 3 then return nil end
-    return math.ceil((42000 - standing) / ns.Median(got))
+    if s.n >= ns.REP_MIN then s.avg = sum / s.n end
+    s.win = by.win[1] > 0 and by.win[2] / by.win[1] or nil
+    s.loss = by.loss[1] > 0 and by.loss[2] / by.loss[1] or nil
+    return s
+end
+-- battlegrounds left to a standing at this average; nil when it is not known yet
+function ns.RepLeft(avg, standing, goal)
+    if not standing or not goal then return nil end
+    if standing >= goal then return 0 end
+    if not avg or avg <= 0 then return nil end
+    return math.ceil((goal - standing) / avg)
 end
 
 -- ------------------------------------------------------------ timers
