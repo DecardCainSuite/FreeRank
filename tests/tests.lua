@@ -193,5 +193,43 @@ post(GameTooltip); eq(asked, 2, "asked again when the item is filled again"); ns
 post(GameTooltip); eq(asked, 2, "the tooltips of others are left alone"); ns.P().compare = false; ns.ItemTip(tile, 272474); eq(asked, 2, "turned off"); ns.HideTip(tile); ns.P().compare = true; NoErrors("tooltips")
 ns.Diagnose(function() end); ns.ToggleOptions(); NoErrors("options"); ok(#ns.ExportMatches() > 500, "export")
 SlashCmdList.FREERANK("test"); Advance(1); ok(ns.demo, "sample"); SlashCmdList.FREERANK("test"); ok(not ns.demo, "sample closed"); NoErrors("commands")
+-- ------------------------------------------------ reputation: the average, what is set aside, the standings
+do
+    local function M(rep, res, more) local m = { map = "a", rep = rep, res = res or "win" }; for k, v in pairs(more or {}) do m[k] = v end return m end
+    local s = ns.RepStats({ M(200), M(100, "loss") }, "a"); eq(s.avg, nil, "two are not enough"); eq(s.n, 2, "two known")
+    s = ns.RepStats({ M(200), M(100, "loss"), M(0, "loss"), M(900, "left"), M(20, "win", { late = true }), M(700, "win", { quest = true }), M(nil), { map = "w", rep = 5, res = "win" } }, "a")
+    eq(s.avg, 100, "average of whole matches, a zero included"); eq(s.aside, 3, "three set aside"); eq(s.win, 200, "won"); eq(s.loss, 50, "lost")
+    local long = {}; for i = 1, 30 do long[i] = M(i <= 10 and 9999 or 100) end; eq(ns.RepStats(long, "a").avg, 100, "the last twenty only")
+    eq(ns.RepLeft(100, 8950, 9000), 1, "rounded up"); eq(ns.RepLeft(nil, 0, 3000), nil, "nothing invented"); eq(ns.RepLeft(0, 0, 3000), nil, "no gain, no estimate"); eq(ns.RepLeft(nil, 42000, 42000), 0, "reached")
+    for _, v in ipairs({ { 0, "Neutral", 3000 }, { 2999, "Neutral", 3000 }, { 3000, "Friendly", 9000 }, { 9000, "Honored", 21000 }, { 21000, "Revered", 42000 }, { 42000, "Exalted" } }) do
+        REPS = { [510] = v[1] }; local i = ns.RepInfo("a"); eq(i.label, v[2], "standing " .. v[1]); eq(i.goals[1] and i.goals[1].at, v[3], "next of " .. v[1])
+    end
+    REPS = {}; eq(ns.RepInfo("a"), nil, "unknown faction"); ns.Toggle("matches"); if not ns.WindowShown() then ns.Toggle("matches") end; NoErrors("no reputation known")
+    -- played by the addon: whole, joined late, quest handed in inside, marks handed in just after
+    local function Play(wait, length, during, after)
+        REPS = { [510] = 5000 }; INSTANCE = 529; Fire("PLAYER_ENTERING_WORLD"); Advance(3); Advance(wait)
+        if during then during() end
+        REPS[510] = REPS[510] + 150; Fire("PVP_MATCH_COMPLETE", 0, length); Advance(3)
+        INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(1.5); if after then after() end
+        Advance(20); local l = ns.Char().matches; return l[#l]
+    end
+    local won = GetBattlefieldWinner; GetBattlefieldWinner = function() return nil end
+    local m = Play(600, 620); eq(m.rep, 150, "whole match"); ok(ns.RepCounts(m), "counted")
+    m = Play(200, 900); eq(m.late, true, "joined late"); ok(not ns.RepCounts(m), "set aside")
+    m = Play(600, 620, function() Fire("QUEST_TURNED_IN", 1) end); ok(not ns.RepCounts(m), "quest inside: set aside")
+    m = Play(600, 620, nil, function() REPS[510] = REPS[510] + 50; Fire("QUEST_TURNED_IN", 1) end); ok(not ns.RepCounts(m), "marks just after: set aside")
+    ok(ns.ExportMatches():find("deaths,reputation\n", 1, true), "export"); GetBattlefieldWinner = won; REPS = nil
+    -- a click goes through the standings ahead and back
+    do
+        local was = ns.Char().matches; ns.Char().matches = { M(100), M(100), M(100) }; REPS = { [510] = 1000 }; ns.DrawWindow()
+        local seen = {}
+        for i = 1, 5 do seen[i] = ns.repCells.a.num:GetText(); ns.repCells.a:GetScript("OnClick")(ns.repCells.a) end
+        eq(table.concat(seen, "|"), "20 to Friendly|80 to Honored|200 to Revered|410 to Exalted|20 to Friendly", "standings by click")
+        REPS = { [510] = 9500 }; ns.DrawWindow(); eq(ns.repCells.a.num:GetText(), "115 to Revered", "a passed standing gives way to the next one")
+        REPS = { [510] = 42500 }; ns.DrawWindow(); ns.repCells.a:GetScript("OnClick")(ns.repCells.a); eq(ns.repCells.a.num:GetText(), "done", "nothing to click once Exalted")
+        ns.Char().matches = was; REPS = nil; NoErrors("clicks")
+    end
+    ns.MatchesMode("rep"); NoErrors("reputation bars"); ns.MatchesMode("rp"); NoErrors("reputation")
+end
 io.write(("%d checks, %d failed\n"):format(n, bad))
 if bad > 0 then error("tests failed") end

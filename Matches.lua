@@ -58,7 +58,9 @@ local function Over(winner, duration)
     m.res = (winner == 0 or winner == 1) and (winner == mine and "win" or "loss") or "draw"
     duration = ns.Plain(duration) or ns.Call(C_PvP and C_PvP.GetActiveMatchDuration)
     if type(duration) == "number" and duration > 21600 then duration = duration / 1000 end
-    m.dur = type(duration) == "number" and duration > 0 and math.floor(duration + 0.5) or ns.Now() - m.t
+    local here = ns.Now() - m.t
+    m.dur = type(duration) == "number" and duration > 0 and math.floor(duration + 0.5) or here
+    if m.dur - here > 180 then m.late = true end          -- joined while it was running: its reputation is only a part
     -- the board fills a moment later
     local function try(left)
         if cur ~= m or ReadBoard(m) or left == 0 then return end
@@ -83,6 +85,9 @@ local function Measure(m)
     if rep and m.repAt then m.rep = math.max(0, rep - m.repAt) end
 end
 
+-- reputation from a quest or marks is not what the battleground gave
+ns.On("QUEST_TURNED_IN", function() if cur then cur.quest = true end end)
+
 local function Close(m)
     cur = nil
     ns.Char().active = nil
@@ -92,6 +97,7 @@ local function Close(m)
     local char = ns.Char()
     C_Timer.After(3, function()
         ns.Safe("match", function()
+            if (ns.questAt or 0) >= closedAt then m.quest = true end
             Measure(m)
             table.insert(char.matches, m)
             while #char.matches > KEPT do table.remove(char.matches, 1) end
@@ -105,9 +111,9 @@ local function Close(m)
             -- points that come after the loading screen belong to this match, unless a quest was handed in meanwhile
             C_Timer.After(10, function()
                 if (ns.questAt or 0) < closedAt and not cur then
-                    local was = m.rp
+                    local was, rep = m.rp, m.rep
                     Measure(m)
-                    if m.rp ~= was then ns.CardChanged(m); ns.Changed() end
+                    if m.rp ~= was or m.rep ~= rep then ns.CardChanged(m); ns.Changed() end
                 end
                 m.total, m.honorAt, m.marksAt, m.capAt, m.boardHonor, m.repAt = nil, nil, nil, nil, nil, nil
             end)
@@ -133,10 +139,10 @@ ns.On("UPDATE_BATTLEFIELD_SCORE", function() if cur and not cur.res and ns.Call(
 
 -- the history as text, to paste in a spreadsheet
 function ns.ExportMatches()
-    local lines = { "date,battleground,call to arms,result,minutes,rank points,honor,kills,deaths" }
+    local lines = { "date,battleground,call to arms,result,minutes,rank points,honor,kills,deaths,reputation" }
     for _, m in ipairs(ns.Char().matches) do
         lines[#lines + 1] = table.concat({ date("%Y-%m-%d %H:%M", m.t), ns.MAPS[m.map].name, m.cta and "yes" or "no", m.res,
-            math.floor((m.dur or 0) / 60 + 0.5), m.rp or "", m.honor or "", m.k or "", m.d or "" }, ",")
+            math.floor((m.dur or 0) / 60 + 0.5), m.rp or "", m.honor or "", m.k or "", m.d or "", m.rep or "" }, ",")
     end
     return table.concat(lines, "\n")
 end

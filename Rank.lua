@@ -212,11 +212,35 @@ end)
 
 -- the battleground factions: { map, id Horde, id Alliance, name on this client, standing (42,000 = Exalted) }
 ns.REPS = { { "w", 889, 890 }, { "a", 510, 509 }, { "d", 2798, 2799 }, { "v", 729, 730 } }
-function ns.RepOf(key)
+local function Faction(key)
     for _, r in ipairs(ns.REPS) do
-        if r[1] == key then
-            local f = ns.Call(C_Reputation and C_Reputation.GetFactionDataByID, ns.Side() == "H" and r[2] or r[3])
-            return ns.Field(f, "currentStanding"), ns.Field(f, "name")
+        if r[1] == key then return ns.Call(C_Reputation and C_Reputation.GetFactionDataByID, ns.Side() == "H" and r[2] or r[3]) end
+    end
+end
+function ns.RepOf(key)
+    local f = Faction(key)
+    return ns.Field(f, "currentStanding"), ns.Field(f, "name")
+end
+-- The standing with a battleground's faction: { now, name, label, floor, goals }, goals = the standings
+-- still ahead, { at, label } each, Exalted last and none left once there; nil when unknown.
+local LABELS = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+local STARTS = { [4] = 0, [5] = 3000, [6] = 9000, [7] = 21000, [8] = 42000 }
+local function Label(reaction) return ns.Plain(_G["FACTION_STANDING_LABEL" .. reaction]) or LABELS[reaction] end
+function ns.RepInfo(key)
+    local f = Faction(key)
+    local now, reaction = ns.Field(f, "currentStanding"), ns.Field(f, "reaction")
+    if type(now) ~= "number" then return nil end
+    if type(reaction) ~= "number" or not LABELS[reaction] then
+        reaction = 4
+        for i = 5, 8 do if now >= STARTS[i] then reaction = i end end
+    end
+    local out = { now = now, name = ns.Field(f, "name"), label = Label(reaction), goals = {} }
+    if reaction < 8 then
+        out.floor = ns.Field(f, "currentReactionThreshold") or STARTS[reaction] or now
+        for i = reaction + 1, 8 do
+            local at = i == reaction + 1 and ns.Field(f, "nextReactionThreshold") or STARTS[i]
+            if at then out.goals[#out.goals + 1] = { at = at, label = Label(i) } end
         end
     end
+    return out
 end
