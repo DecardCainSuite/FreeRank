@@ -60,6 +60,8 @@ FreeRank answers one question: **how many battlegrounds are left until rank 14**
 - An alert when you meet a player who killed you. Another one for any enemy player who comes near, off by default.
 - Your characters on one ladder, with the players of your guild and group who use FreeRank. **Your rank points are shared with them by default**: turn it off in the options, World and sharing.
 
+The game's own PvP page also shows your **honorable kills**, lifetime and today, under your rank points.
+
 A compact bar, a summary after each battleground and alerts for a new rank, the weekly cap and Honor almost full complete it. Each part can be turned off.
 
 ## Commands

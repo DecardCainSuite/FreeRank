@@ -1,3 +1,7 @@
+## FreeRank 0.2.1
+
+- **Honorable kills on your own PvP page**: your lifetime kills and those of today, under your rank points, as on the page of a player you inspect. They follow each kill. The option of the button on that page now turns both off.
+
 ## FreeRank 0.2.0
 
 - **World**: your killing blows are counted even when they give no Honor, as in the Gurubashi Arena. The kills you helped with still come from the Honor line.
