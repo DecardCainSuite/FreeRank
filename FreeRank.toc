@@ -3,7 +3,7 @@
 ## Notes: Plans your climb to PvP rank 14: battlegrounds left, weekly cap, Call to Arms, match history, capture and resurrection timers. /frk
 ## Category: PvP
 ## Author: DecardCain
-## Version: 0.1.6
+## Version: 0.2.0
 ## X-Curse-Project-ID: 1904812
 ## IconTexture: Interface\AddOns\FreeRank\Media\icon
 ## OptionalDeps: FreeHub, LibSharedMedia-3.0, SharedMediaAdditionalFonts
