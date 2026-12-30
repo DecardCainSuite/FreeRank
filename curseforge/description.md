@@ -56,8 +56,9 @@ FreeRank answers one question: **how many battlegrounds are left until rank 14**
 
 ## World and ladder
 
-- Kills and deaths out of battlegrounds, by zone and by player. An alert when an enemy player comes near, off by default.
-- Your characters on one ladder. You can share your rank points with your guild or group: off by default.
+- Kills and deaths out of battlegrounds: by zone, by class and by player. Each fight keeps the level, race and class of the other player and how many you were on each side, as far as they were seen.
+- An alert when you meet a player who killed you. Another one for any enemy player who comes near, off by default.
+- Your characters on one ladder, with the players of your guild and group who use FreeRank. **Your rank points are shared with them by default**: turn it off in the options, World and sharing.
 
 A compact bar, a summary after each battleground and alerts for a new rank, the weekly cap and Honor almost full complete it. Each part can be turned off.
 
@@ -78,6 +79,6 @@ FreeRank works on its own. With **Free Hub** installed, its options and profiles
 - A capture that was already running when you came in shows `<2:55`: it ends then or sooner.
 - The resurrection wave of a graveyard is known after your first death there, then estimated.
 - Flag timers and the Warsong Gulch score are read in the game's English messages.
-- The points of the last two weekly quests show `?` until you hand them in.
+- The tenth weekly quest is not published yet: it shows `?`.
 - Nothing is done for you: releasing and calling start with your click.
-- Your data stays on your computer, unless you turn sharing on. Then only rank points, class and side are sent, never in a battleground.
+- Your data stays on your computer, except your rank points, class and side: they are sent to your guild and group while sharing is on (the default), never in a battleground.

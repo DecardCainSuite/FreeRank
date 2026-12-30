@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, "curseforge", "shots")
 TEX = os.environ.get("WOW_TEXTURES", "wow-ui-textures")
 ONLY = sys.argv[1] if len(sys.argv) > 1 else ""
-NARROW = "/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Regular.ttf"
+NARROW = os.environ.get("NARROW_FONT", "/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Regular.ttf")
 Z = 3
 fonts, images = {}, {}
 

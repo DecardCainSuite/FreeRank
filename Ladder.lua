@@ -1,4 +1,4 @@
--- FreeRank - who stands where: your characters, and your guild or group when sharing is on (off by default).
+-- FreeRank - who stands where: your characters, and your guild or group while sharing is on (the default).
 -- What is sent, to the guild or the group only: rank points, class and side. Nothing goes out during a battleground.
 
 local ADDON, ns = ...
@@ -36,7 +36,7 @@ ns.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     text, channel, sender = ns.Plain(text), ns.Plain(channel), ns.Plain(sender)
     if type(text) ~= "string" or type(sender) ~= "string" then return end
     local name = sender:match("^[^%-]+")
-    if name == ns.Call(UnitName, "player") then return end
+    if name == ns.UnitFull("player") or name == ns.Call(UnitName, "player") then return end
     local p = ns.P()
     if not (channel == "GUILD" and p.guild or channel ~= "GUILD" and p.group) then return end
     if text == "Q" then
@@ -70,6 +70,7 @@ function ns.Ranking()
         if c.rank and c.rank.total then
             local name = c == mine and "You" or tostring(c.name or "?"):match("^[^%-]+"):gsub("%s+$", "")
             taken[name] = true
+            if c.name then taken[c.name] = true end
             out[#out + 1] = { name = name, total = c.rank.total, class = c.class, me = c == mine and "you" or "alt" }
         end
     end

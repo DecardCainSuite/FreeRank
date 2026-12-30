@@ -5,7 +5,7 @@
 local ADDON, ns = ...
 local C = ns.C
 local W, PAD, CALLH = 380, 12, 30
-local root, f, calls, ui = nil, nil, {}, { points = {}, rows = {} }
+local root, f, icon, calls, ui = nil, nil, nil, {}, { points = {}, rows = {} }
 
 ns.CALLS = { a = "Inc, Inc 3+, Help, Safe", v = "Inc, Help, Towers, Pull", d = "Inc, Help, Flag up, Hold 3", w = "EFC tunnel, EFC ramp, Inc, Flag up" }
 
@@ -69,6 +69,28 @@ local function Build()
         calls[i] = b
     end
 
+    -- the way to the plan and the options from any battleground: an ordinary button beside the window, there even when the
+    -- window is empty or turned off, and usable during a fight
+    icon = CreateFrame("Button", "FreeRankBattleIcon", UIParent)
+    icon:SetSize(CALLH, CALLH)
+    icon:SetFrameStrata("MEDIUM")
+    ns.Fill(icon, C.bg, 0.92):SetAllPoints()
+    ns.Border(icon, C.line)
+    icon.logo = icon:CreateTexture(nil, "ARTWORK"); icon.logo:SetTexture(ns.MEDIA .. "icon"); icon.logo:SetSize(20, 20); icon.logo:SetPoint("CENTER")
+    icon:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    icon:SetScript("OnClick", function(_, button) GameTooltip:Hide(); if button == "RightButton" then ns.ToggleOptions() else ns.Toggle() end end)
+    icon:SetScript("OnEnter", function(self)
+        ns.kit:BorderColor(self, C.low[1], C.low[2], C.low[3], 1)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("FreeRank", 1, 1, 1)
+        GameTooltip:AddDoubleLine("Left-click", "plan", 0.66, 0.68, 0.72, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Right-click", "options", 0.66, 0.68, 0.72, 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    icon:SetScript("OnLeave", function(self) ns.kit:BorderColor(self, C.line[1], C.line[2], C.line[3], 1); GameTooltip:Hide() end)
+    icon:RegisterForDrag("LeftButton")
+    icon:Hide()
+
     f = CreateFrame("Frame", "FreeRankBattle", UIParent)
     f:SetWidth(W)
     f:SetFrameStrata("MEDIUM")
@@ -76,14 +98,16 @@ local function Build()
     ns.Border(f, C.line)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function() if not ns.P().locked and not InCombatLockdown() then root:StartMoving(); f.moving = true end end)
-    f:SetScript("OnDragStop", function()
+    local function Start() if not ns.P().locked and not InCombatLockdown() then root:StartMoving(); f.moving = true end end
+    local function Stop()
         if not f.moving then return end
         f.moving = nil
         root:StopMovingOrSizing()
         local p, _, _, x, y = root:GetPoint(1)
         ns.P().pos.battle = { p, x, y }
-    end)
+        ns.PlaceBattleIcon()
+    end
+    for _, o in ipairs({ f, icon }) do o:SetScript("OnDragStart", Start); o:SetScript("OnDragStop", Stop) end
 
     ui.mine = ns.Text(f, 22, C.ink); ui.theirs = ns.Text(f, 22, C.muted, "RIGHT")
     ui.note = ns.Text(f, 14, C.muted, "CENTER")
@@ -144,6 +168,17 @@ local function DrawRow(i, y, o)
     return y + h
 end
 local function Rez(t) ns.SetIcon(t, "Interface\\Icons\\Spell_Holy_Resurrection") end
+
+-- right of the window, or left of it when the screen ends there
+function ns.PlaceBattleIcon()
+    if not icon then return end
+    icon:SetShown(ns.P().battleIcon and (ns.demo ~= nil or ns.CurrentMap() ~= nil))
+    icon:SetScale(ns.P().scale)
+    icon:ClearAllPoints()
+    local right, scale = root:GetRight(), root:GetScale()
+    if right and (right + 4 + CALLH) * scale > UIParent:GetWidth() then icon:SetPoint("TOPRIGHT", root, "TOPLEFT", -4, 0)
+    else icon:SetPoint("TOPLEFT", root, "TOPRIGHT", 4, 0) end
+end
 
 function ns.DrawBattle()
     local m = ns.P().battle and ns.BattleModel()
@@ -247,10 +282,11 @@ function ns.BattleChanged()
     end
     if not root then return end
     SyncCalls()
+    ns.PlaceBattleIcon()
     ns.DrawBattle()
     ns.Changed()
 end
-ns.OnChange(function() if root and (ns.demo or ns.CurrentMap()) then SyncCalls(); ns.DrawBattle() end end)
+ns.OnChange(function() if root and (ns.demo or ns.CurrentMap()) then SyncCalls(); ns.PlaceBattleIcon(); ns.DrawBattle() end end)
 ns.On("PLAYER_REGEN_ENABLED", function()
     if ns.battleLate then ns.battleLate = nil; ns.BattleChanged() else SyncCalls() end
 end)

@@ -58,7 +58,16 @@ function Fill()
     db.mates = { ["Guildmate A"] = { total = 17500, class = "WARRIOR", side = "H", t = time() }, ["Guildmate B"] = { total = 12650, class = "SHAMAN", side = "H", t = time() }, ["Guildmate C"] = { total = 7450, class = "PRIEST", side = "H", t = time() } }
     ns.P().guild = true
     char.world = { zones = { ["Hillsbrad Foothills"] = { k = 42, d = 11 }, ["Stranglethorn Vale"] = { k = 31, d = 14 }, ["Ashenvale"] = { k = 18, d = 3 } }, weeks = { [9] = { k = 31, d = 8 } },
-        foes = { ["Example Rogue"] = { k = 1, d = 4, t = time() - 7200, zone = "Booty Bay", class = "ROGUE", level = 60 }, ["Example Mage"] = { k = 2, d = 2, t = time() - 90000, zone = "Tarren Mill", class = "MAGE" }, ["Example Warrior"] = { k = 3, d = 1, t = time() - 400000, zone = "Ashenvale", class = "WARRIOR" } } }
+        foes = { ["Example Rogue"] = { k = 1, d = 4, t = time() - 7200, zone = "Booty Bay", class = "ROGUE", race = "Night Elf", level = 60 }, ["Example Mage"] = { k = 2, d = 2, t = time() - 90000, zone = "Tarren Mill", class = "MAGE", race = "Gnome", level = 60 }, ["Example Warrior"] = { k = 3, d = 1, t = time() - 400000, zone = "Ashenvale", class = "WARRIOR", race = "Human", level = 52 },
+            ["Example Unseen"] = { k = 0, d = 3, t = time() - 600000, zone = "Battle Ring" } },
+        classes = { ROGUE = { k = 9, d = 12 }, MAGE = { k = 21, d = 6 }, WARRIOR = { k = 14, d = 5 }, PRIEST = { k = 11, d = 1 }, HUNTER = { k = 17, d = 2 } },
+        fights = {
+            { t = time() - 400000, kind = "k", name = "Example Warrior", class = "WARRIOR", race = "Human", level = 52, zone = "Ashenvale", n = 1, a = 1, mine = 60, blow = true },
+            { t = time() - 90000, kind = "k", name = "Example Mage", class = "MAGE", race = "Gnome", level = 60, zone = "Tarren Mill", n = 1, a = 3, mine = 60 },
+            { t = time() - 80000, kind = "d", name = "Example Unseen", zone = "Battle Ring", n = 1, a = 1, mine = 60 },
+            { t = time() - 7300, kind = "k", name = "Example Priest", class = "PRIEST", race = "Dwarf", level = 60, zone = "Booty Bay", n = 1, a = 1, mine = 60, blow = true },
+            { t = time() - 7200, kind = "d", name = "Example Rogue", class = "ROGUE", race = "Night Elf", level = 60, zone = "Booty Bay", n = 3, a = 1, mine = 60 },
+            { t = time() - 700, kind = "d", name = "Example Hunter", class = "HUNTER", race = "Dwarf", level = -1, zone = "Southshore", n = 1, a = 1, mine = 50 } } }
     ns.context = nil
 end
 ns.IsMinimapShown = function() return true end          -- render.py leaves the minimap button out
@@ -102,7 +111,7 @@ SCENES = {
     { "bar", function() ns.window:Hide(); ns.Changed(); Advance(0.2); return FreeRankBar end },
     { "card", function() ns.ShowCard({ map = "w", res = "win", rp = 150, honor = 1104, marks = 3, k = 21, d = 4, dur = 1380 }); return FreeRankCard end },
     { "toast", function() ns.Toast(ns.RankIcon(9), "Rank 9", "Centurion"); Advance(1); return FreeRankToast end },
-    { "battle", function() ns.BattleDemo("a"); Advance(24); return FreeRankBattleAnchor, FreeRankBattle end, pad = 10 },
+    { "battle", function() ns.BattleDemo("a"); Advance(24); return FreeRankBattleAnchor, FreeRankBattle, FreeRankBattleIcon end, pad = 10 },
     { "battle_dead", function() ns.BattleDemo("a", "dead"); Advance(15.5); return FreeRankBattleAnchor, FreeRankBattle end, pad = 10 },
     { "alterac", function() return Alterac() end, pad = 10 },
     { "alterac_late", function() Fire("PLAYER_LEAVING_WORLD"); INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(1); Advance(3000); INSTANCE = 30; Fire("PLAYER_ENTERING_WORLD"); Advance(125); ns.DrawBattle(); return FreeRankBattleAnchor, FreeRankBattle end, pad = 10 },

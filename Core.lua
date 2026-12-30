@@ -22,6 +22,14 @@ function ns.Field(t, key)
     if type(t) ~= "table" then return nil end
     return ns.Plain(t[key])
 end
+-- A name comes in two parts on this client, first name and surname; players are written down as "First Surname".
+function ns.JoinName(first, surname)
+    if type(first) ~= "string" or first == "" or first == ns.Plain(UNKNOWNOBJECT) then return nil end
+    first = first:match("^[^%-]+")
+    if first and type(surname) == "string" and surname ~= "" and not first:find(" ", 1, true) then first = first .. " " .. surname end
+    return first
+end
+function ns.UnitFull(unit) return ns.JoinName(ns.Call(UnitName, unit)) end
 function ns.Now() return ns.Call(GetServerTime) or time() end
 
 -- An error in one part is kept and passed to the game's error handler; the other parts go on.
@@ -56,10 +64,22 @@ local DEFAULTS = {
     target = 14, perDay = 12, queue = "cta",
     bar = true, card = true, recap = true, alerts = true, ctaAlert = true, pvpButton = true,
     battle = true, score = true, captures = true, wave = true, release = true, flags = true, calls = true,
-    world = true, enemies = false, enemySound = false, guild = false, group = false,
+    world = true, enemies = false, enemySound = false, grudge = true, guild = true, group = true, battleIcon = true,
     locked = false, scale = 1, compare = true,
 }
+-- Sharing is on by default since 0.2.0, for the profiles made before too. Someone who had received the points of others
+-- and has both switches off turned them off on purpose: that stays.
+local function ShareByDefault(p)
+    if p.shareSet then return end
+    p.shareSet = true
+    if p.guild == nil and p.group == nil then return end
+    if p.guild or p.group or not ns.Store().sharedBefore then
+        if not (p.guild and p.group) then ns.sharingNews = true end
+        p.guild, p.group = true, true
+    end
+end
 local function PrepareProfile(p)
+    ShareByDefault(p)
     for k, v in pairs(DEFAULTS) do if p[k] == nil then p[k] = v end end
     p.minimap = p.minimap or { hide = false }
     p.pos = p.pos or {}
@@ -67,6 +87,7 @@ local function PrepareProfile(p)
     return p
 end
 
+ns.PrepareProfile = PrepareProfile
 function ns.Store()
     FreeRankDB = type(FreeRankDB) == "table" and FreeRankDB or {}
     local db = FreeRankDB
@@ -108,6 +129,7 @@ end
 ns.On("ADDON_LOADED", function(name)
     if name ~= ADDON then return end
     local db = ns.Store()
+    if db.sharedBefore == nil then db.sharedBefore = db.mates ~= nil end
     if LFP then
         ns.profiles = LFP:New("FreeRank", db, function() ns.Changed() end, PrepareProfile, nil, { perCharacter = true })
     end
@@ -116,6 +138,10 @@ ns.On("PLAYER_LOGIN", function()
     if ns.profiles then ns.profiles:EnsureCharacter(); ns.profiles:Activate() end
     ns.Char()
     ns.ready = true
+    if ns.sharingNews and not ns.Store().sharingTold then
+        ns.Store().sharingTold = true
+        ns.Print("rank points are now shared with the guild and the group (points, class and side only). To turn it off: /frk options, World and sharing")
+    end
 end)
 
 SLASH_FREERANK1 = "/frk"

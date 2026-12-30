@@ -50,8 +50,10 @@ end
 
 -- ------------------------------------------------------------ weekly quests
 -- One row per week of the season: { week, id, points, goal, icon, done, inLog, ready, open }
+-- In Europe the weekly cap runs one step ahead of the quests: the cap of week 10 comes with the quest of week 9.
 function ns.Quests(week)
     local paid, log, out = ns.Store().quests, C_QuestLog or {}, {}
+    local last = week - (ns.Call(GetCurrentRegion) == 3 and 1 or 0)
     for i, q in ipairs(ns.QUESTS) do
         local done = ns.Call(log.IsQuestFlaggedCompleted, q.id) == true
         local inLog = not done and ns.Call(log.IsOnQuest, q.id) == true
@@ -63,7 +65,7 @@ function ns.Quests(week)
         out[i] = { week = i, id = q.id, points = paid[q.id] or q.points, goal = q.goal, progress = text,
                    title = ns.Call(log.GetTitleForQuestID, q.id) or ("Field of Honor: Week " .. i),
                    icon = q.map and ns.MapIcon(q.map) or "Interface\\Icons\\" .. q.icon,
-                   done = done, inLog = inLog, ready = inLog and ns.Call(log.ReadyForTurnIn, q.id) == true, open = i <= week }
+                   done = done, inLog = inLog, ready = inLog and ns.Call(log.ReadyForTurnIn, q.id) == true, open = i <= last or done or inLog }
     end
     return out
 end

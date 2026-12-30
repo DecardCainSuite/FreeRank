@@ -116,9 +116,44 @@ ns.P().enemies = true
 UnitExists, UnitIsPlayer, UnitCanAttack = function(u) return u == "nameplate1" end, function() return true end, function() return true end
 local unitName = UnitName; UnitName = function(u) return u == "nameplate1" and "Eve" or unitName(u) end
 Fire("NAME_PLATE_UNIT_ADDED", "nameplate1"); Advance(0.5); ok(FreeRankToast and FreeRankToast:IsShown(), "an enemy comes near"); UnitName = unitName; NoErrors("world")
+do
+    local log, G = ns.WorldLog(), { ["Player-2-0010"] = { "Imake", "Toescurl", "ROGUE", "Undead" }, ["Player-2-0011"] = { "Vitus", "Apotek", "MAGE", "Gnome" } }
+    GetPlayerInfoByGUID = function(g) local p = G[g]; if p then return p[3], p[3], p[4], p[4], 2, p[1], p[2] end end
+    COMBATLOG_HONORGAIN_NO_RANK = nil
+    -- the case of the arena: a killing blow that gives no honor line
+    log.foes["Imake Toescurl"] = { k = 0, d = 3, t = 1, zone = "Battle Ring" }
+    Fire("PARTY_KILL", "Player-1-0001", "Player-2-0010"); Advance(10)
+    local f = log.fights[#log.fights]
+    eq(log.foes["Imake Toescurl"].k, 1, "a killing blow counts without honor"); eq(log.foes["Imake Toescurl"].d, 3, "the old count stays"); eq(f.class, "ROGUE", "class"); eq(f.race, "Undead", "race"); eq(f.level, nil, "level not seen: unknown"); eq(ns.Fair(f), nil, "so no judgement")
+    -- the same kill told twice, in both orders, then a kill one only helped with
+    local n = #log.fights
+    Fire("PARTY_KILL", "Player-1-0001", "Player-2-0010"); Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "Imake Toescurl dies, honorable kill Rank: Scout (Estimated Honor Points: 12)"); Advance(10); eq(#log.fights, n + 1, "event, then honor line: one kill")
+    Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "Imake Toescurl dies, honorable kill Rank: Scout (Estimated Honor Points: 12)"); Fire("PARTY_KILL", "Player-1-0001", "Player-2-0010"); Advance(10); eq(#log.fights, n + 2, "the other way round"); ok(log.fights[#log.fights].blow, "and the blow is yours")
+    Fire("PARTY_KILL", "Player-1-0777", "Player-2-0010"); Fire("PARTY_KILL", "Player-1-0001", "Creature-0-1"); Advance(3); eq(#log.fights, n + 2, "a group mate's kill and a boar are not yours")
+    -- two on you, one of your group with you
+    local plates = { nameplate1 = { "Imake", "Toescurl", 60 }, nameplate2 = { "Vitus", "Apotek", 57 } }
+    local was = { UnitExists, UnitName, UnitLevel, UnitClass, UnitAffectingCombat, UnitIsUnit }
+    UnitExists = function(u) return plates[u] ~= nil end
+    UnitName = function(u) if plates[u] then return plates[u][1], plates[u][2] elseif u == "party1" then return "Ally", "One" end return was[2](u) end
+    UnitLevel = function(u) return plates[u] and plates[u][3] or 60 end
+    UnitClass = function(u) if u == "nameplate1" then return "Rogue", "ROGUE" end return "Mage", "MAGE" end
+    UnitAffectingCombat = function() return true end; UnitIsVisible = UnitAffectingCombat
+    UnitIsUnit = function(a, b) return a:find("target", 1, true) ~= nil and b == "player" end
+    Advance(2)
+    C_DeathRecap.GetRecapEvents = function() return { { timestamp = time(), sourceGUID = "Player-2-0010", sourceName = "Imake Toescurl", overkill = 50 } } end
+    Fire("PLAYER_DEAD"); Advance(1); f = log.fights[#log.fights]
+    eq(f.kind, "d", "a death"); eq(f.level, 60, "level, from the nameplate"); eq(f.n, 2, "two enemies seen"); eq(f.a, 1, "alone"); eq(ns.Fair(f), "more", "outnumbered")
+    GetNumGroupMembers = function() return 2 end; Advance(2); Fire("PLAYER_DEAD"); Advance(1); f = log.fights[#log.fights]; eq(f.a, 2, "with a group mate"); eq(ns.Fair(f), "even", "even")
+    eq(ns.Fair({ n = 1, a = 1, level = -1, mine = 60 }), "high", "skull"); eq(ns.Fair({ n = 1, a = 1, level = 48, mine = 60 }), "low", "much lower")
+    eq(log.classes.ROGUE.k, 3, "record against rogues")
+    UnitExists, UnitName, UnitLevel, UnitClass, UnitAffectingCombat, UnitIsUnit = unpack(was); GetNumGroupMembers = nil
+    C_DeathRecap.GetRecapEvents = function() return { { timestamp = time(), sourceGUID = "Creature-0-1", sourceName = "Boar", overkill = 5 } } end
+    NoErrors("fights")
+end
 
 -- ------------------------------------------------ sharing
-SENT = nil; ns.Changed(); Advance(400); ns.ShareRank(true); eq(SENT, nil, "off by default: nothing goes out")
+ok(ns.P().guild and ns.P().group, "on by default"); ns.P().guild, ns.P().group = false, false
+SENT = nil; ns.Changed(); Advance(400); ns.ShareRank(true); eq(SENT, nil, "turned off: nothing goes out")
 Fire("CHAT_MSG_ADDON", "FreeRank", "R;5000;MAGE;H", "GUILD", "Zed-Realm"); eq(ns.Store().mates, nil, "and nothing is kept")
 ns.P().guild = true; ns.ShareRank(true); eq(SENT and SENT[1][2], "R;10990;ROGUE;H", "on: points, class, side"); eq(SENT[1][3], "GUILD", "to the guild")
 Fire("CHAT_MSG_ADDON", "FreeRank", "R;5000;MAGE;H", "GUILD", "Zed-Realm"); eq(ns.Store().mates.Zed.total, 5000, "a guild mate")
@@ -151,7 +186,7 @@ local function Redraw() ns.context = nil; ns.DrawWindow(); return ns.Context() e
 QDONE = 96914; RANK, PTS, CAPRANK = 3, 185, 13; ns.P().target, ns.P().perDay = 4, 20; ns.Char().share = 0.5
 local x = Redraw(); eq(x.pool, 0, "quests left out by default"); eq(x.plan.n, math.ceil(1015 / 92.5), "rank 3 to 4 in battlegrounds")
 ns.CountQuest(96915); x = Redraw(); eq(x.pool, 750, "one quest counted"); eq(x.plan.n, 3, "three left with it")
-ns.CountQuests(true); x = Redraw(); eq(x.pool, 4000, "all counted"); eq(x.plan.n, 0, "they are enough"); ok(ns.QuestsCounted(), "the option says so")
+ns.CountQuests(true); x = Redraw(); eq(x.pool, 5000, "all counted"); eq(x.plan.n, 0, "they are enough"); ok(ns.QuestsCounted(), "the option says so")
 for r = 0, 13 do for _, p2 in ipairs({ 0, 185, 740 }) do for t2 = r + 1, 14 do for _, on in ipairs({ true, false }) do
     RANK, PTS = r, p2; ns.P().target = t2; ns.CountQuests(on); Redraw()
 end end end end
@@ -230,6 +265,14 @@ do
         ns.Char().matches = was; REPS = nil; NoErrors("clicks")
     end
     ns.MatchesMode("rep"); NoErrors("reputation bars"); ns.MatchesMode("rp"); NoErrors("reputation")
+end
+-- profiles made before 0.2.0: sharing comes on once, and stays off for someone who had turned it off after using it
+do
+    local db = ns.Store()
+    local function Old(before, guild, group) db.sharedBefore = before; local p = ns.PrepareProfile({ guild = guild, group = group }); return p.guild, p.group, p end
+    local g, r, p = Old(false, false, false); ok(g and r, "an old profile gets it"); p.guild = false; ns.PrepareProfile(p); eq(p.guild, false, "turned off after that: stays off")
+    g, r = Old(true, false, false); ok(not g and not r, "used before and off: a choice, kept")
+    g, r = Old(true, true, false); ok(g and r, "one of the two was on")
 end
 io.write(("%d checks, %d failed\n"):format(n, bad))
 if bad > 0 then error("tests failed") end

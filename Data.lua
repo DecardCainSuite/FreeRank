@@ -40,8 +40,8 @@ ns.QUESTS = {
     { id = 96917, points = 750, goal = "Play 3 Darkspear Islands", map = "d" },
     { id = 96918, points = 750, goal = "25 kills in Darkspear Islands", map = "d" },
     { id = 96919, points = 1000, goal = "25 kills in Gurubashi Arena", icon = "INV_Misc_ArmorKit_04" },
-    { id = 96920, icon = "INV_Misc_Note_01" },
-    { id = 96921, icon = "INV_Misc_Note_01" },
+    { id = 96920, points = 1000, goal = "200 kills in Alterac Valley", map = "v" },
+    { id = 96921, icon = "INV_Misc_Note_01" },             -- nothing published yet: shown as unknown
 }
 
 -- The map's own icons (Interface\Minimap\POIIcons): who is taking a point while its icon is half coloured.

@@ -37,16 +37,18 @@ local function Build()
     switch(c, "Write down kills and deaths", "world")
     switch(c, "Alert when an enemy player comes near", "enemies")
     switch(c, "Sound with that alert", "enemySound")
+    switch(c, "Alert when you meet a player who killed you", "grudge")
     c:Section("Sharing")
     switch(c, "Share rank points with the guild", "guild", function() ns.ShareRank(true) end)
     switch(c, "Share rank points with the group", "group", function() ns.ShareRank(true) end)
-    c:Hint("Only rank points, class and side are sent, to players who use FreeRank. Never in a battleground.", true)
+    c:Hint("Only rank points, class and side are sent, to players who use FreeRank. On by default. Never in a battleground.", true)
 
     local b = hub:Column(pages.battle)
     b:Section("Battleground window")
     b:Buttons({ { "Show a sample", function() ns.BattleDemo(); Front(FreeRankBattle) end, true, 130 },
         { "Back to the default place", function() if not InCombatLockdown() then ns.P().pos.battle = nil; ns.ResetBattle() end end, false, 180 } }, true)
     switch(b, "Battleground window", "battle", function() ns.BattleChanged() end)
+    switch(b, "FreeRank button beside it, in every battleground", "battleIcon", function() ns.BattleChanged() end)
     switch(b, "Score and time left", "score")
     switch(b, "Captures and time left to take a point back", "captures")
     switch(b, "Flag return", "flags")
@@ -90,6 +92,9 @@ function ns.Diagnose(say)
         say("in " .. ns.MAPS[map].name .. ": " .. (model and #model.points or 0) .. " points read, score " .. (model and model.score and (model.score.a .. " - " .. model.score.h) or "not read")
             .. ", wave " .. (model and model.wave and model.wave.left and ns.Clock(model.wave.left) or "unknown"))
     end
+    local log = ns.WorldLog()
+    say(("open world: %d fights written, last answers about kills:"):format(#log.fights))
+    for _, line in ipairs(log.trace or {}) do say("  " .. line) end
     local errors = ns.Store().errors or {}
     say("errors: " .. #errors)
     if #errors > 0 then say(errors[#errors].where .. ": " .. errors[#errors].msg) end
