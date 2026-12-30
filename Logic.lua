@@ -272,6 +272,47 @@ function ns.ScanCaptures(caps, calm, points, total, now)
     return caps
 end
 
+-- ------------------------------------------------------------ the end of a battleground of resources
+-- Points a second of a side that holds n bases: measured (two samples or more, the middle one) or the table. Second: measured or not.
+function ns.PaceOf(map, n, learned)
+    if n == 0 then return 0, true end
+    local list = learned and learned[n]
+    if list and #list >= 2 then
+        local copy = {}
+        for i, v in ipairs(list) do copy[i] = v end
+        return ns.Median(copy), true
+    end
+    local t = ns.PACE[map]
+    return t and t[n], false
+end
+-- When the first side reaches the top, counting the captures that are running: takes = { { at = seconds from now, side }, ... }.
+-- pace(side, n) -> points a second. Returns seconds, side, final a, final h; nil when nobody gets there within an hour.
+function ns.Project(a, h, top, na, nh, takes, pace)
+    table.sort(takes, function(p, q) return p.at < q.at end)
+    local t = 0
+    for i = 1, #takes + 1 do
+        local ra, rh = pace("A", na), pace("H", nh)
+        if not (ra and rh) then return nil end
+        local ta = ra > 0 and (top - a) / ra or math.huge
+        local th = rh > 0 and (top - h) / rh or math.huge
+        local e, take = min(ta, th), takes[i]
+        if not take or t + e <= take.at then
+            if t + e > 3600 then return nil end
+            return t + e, ta <= th and "A" or "H", a + ra * e, h + rh * e
+        end
+        local dt = max(0, take.at - t)
+        a, h, t = a + ra * dt, h + rh * dt, t + dt
+        if take.side == "A" then na = na + 1 else nh = nh + 1 end
+    end
+end
+-- the value met most often in a list, the smallest one when several are
+function ns.Usual(list)
+    local n, best = {}, nil
+    for _, v in ipairs(list or {}) do n[v] = (n[v] or 0) + 1 end
+    for v, k in pairs(n) do if not best or k > n[best] or k == n[best] and v < best then best = v end end
+    return best
+end
+
 -- ------------------------------------------------------------ tooltips
 -- Where to put an item tooltip and its comparisons, in pixels from the bottom left corner of the screen (x: left edge, y: top edge).
 -- window, tile = { l, r, t }; sizes = { { w, h }, ... }, the item first. Beside the window when there is room, on the side of the

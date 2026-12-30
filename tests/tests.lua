@@ -60,7 +60,7 @@ Advance(20); near(ns.BattleModel().rows[1].left, 40, 1.1, "counts down")
 POIS[2][2] = 24; Fire("AREA_POIS_UPDATED"); m = ns.BattleModel(); near(m.rows[1].left, 60, 1.1, "taken back: starts again"); ok(not m.rows[1].theirs, "ours now")
 POIS[2][2] = 25; Fire("AREA_POIS_UPDATED"); eq(#ns.BattleModel().rows, 0, "captured: the row leaves")
 for _ = 1, 40 do A, H = A + 10, H + 20; Advance(1) end
-m = ns.BattleModel(); near(m.score.ends, (2000 - H) / 20, 4, "end of the match from the scores"); eq(m.score.who, "H", "and who wins")
+m = ns.BattleModel(); near(m.score.ends, (2000 - H) / 20, 8, "end of the match from the scores"); eq(m.score.who, "H", "and who wins")
 -- death, release, wave
 COMBAT = true
 DEAD, POS = true, { .5, .52 }; Fire("PLAYER_DEAD"); Advance(1); ok(ns.BattleModel().dead, "dead")
@@ -227,7 +227,7 @@ ns.ItemTip(tile, 272474); Advance(0.2); NoErrors("item tooltip"); eq(asked, 1, "
 post(GameTooltip); eq(asked, 2, "asked again when the item is filled again"); ns.HideTip(tile); ok(not GameTooltip:IsShown() and not ShoppingTooltip1:IsShown(), "everything closes")
 post(GameTooltip); eq(asked, 2, "the tooltips of others are left alone"); ns.P().compare = false; ns.ItemTip(tile, 272474); eq(asked, 2, "turned off"); ns.HideTip(tile); ns.P().compare = true; NoErrors("tooltips")
 ns.Diagnose(function() end); ns.ToggleOptions(); NoErrors("options"); ok(#ns.ExportMatches() > 500, "export")
-SlashCmdList.FREERANK("test"); Advance(1); ok(ns.demo, "sample"); SlashCmdList.FREERANK("test"); ok(not ns.demo, "sample closed"); NoErrors("commands")
+SlashCmdList.FREERANK("test"); Advance(1); ok(ns.demo, "sample"); SlashCmdList.FREERANK("test"); Advance(1); ok(ns.demo and ns.BattleModel().map == "d", "sample of the islands"); SlashCmdList.FREERANK("test"); ok(not ns.demo, "sample closed"); NoErrors("commands")
 -- ------------------------------------------------ reputation: the average, what is set aside, the standings
 do
     local function M(rep, res, more) local m = { map = "a", rep = rep, res = res or "win" }; for k, v in pairs(more or {}) do m[k] = v end return m end
@@ -265,6 +265,47 @@ do
         ns.Char().matches = was; REPS = nil; NoErrors("clicks")
     end
     ns.MatchesMode("rep"); NoErrors("reputation bars"); ns.MatchesMode("rp"); NoErrors("reputation")
+end
+-- ------------------------------------------------ the end foreseen from the bases, speeds and flags measured
+do
+    local flat = function(_, n) return ({ [0] = 0, 1, 2, 4 })[n] end
+    local t, who, fa, fh = ns.Project(1000, 1500, 2000, 2, 1, {}, flat); eq(t, 500, "both arrive together"); eq(who, "A", "tie")
+    t, who, fa, fh = ns.Project(1000, 1000, 2000, 2, 1, {}, flat); eq(t, 500, "alone"); eq(who, "A", "the faster one"); eq(fh, 1500, "score of the other")
+    t, who = ns.Project(1000, 1000, 2000, 1, 1, { { at = 60, side = "H" } }, flat); eq(t, 60 + 940 / 2, "a running capture is counted"); eq(who, "H", "and changes the winner")
+    eq(ns.Project(0, 0, 2000, 0, 0, {}, flat), nil, "nobody scores: no guess")
+    eq(ns.PaceOf("a", 2, { [2] = { 5 } }), 10 / 9, "one sample is not enough"); eq(ns.PaceOf("a", 2, { [2] = { 5, 5, 90 } }), 5, "the middle one of the measured")
+    eq(ns.Usual({ 75, 85, 75 }), 75, "usual"); eq(ns.Usual({}), nil, "nothing measured")
+    for i, o in pairs(ns.OWNER) do ok(ns.POINT[i] == "base" and not ns.TAKING[i], "icon " .. i .. " is a held base") end
+    -- Darkspear Islands played: two bases to one, by steps of 5 and 3, a flag of 80 for the Horde
+    local was = { C_AreaPoiInfo, C_UIWidgetManager, INSTANCE, C_Map.GetBestMapForUnit }
+    local P = { { "Shipwreck Cove", 148 }, { "Abandoned Tower", 153 }, { "Camp", 136 }, { "Ruins", 140 } }
+    C_AreaPoiInfo = { GetAreaPOIForMap = function() return { 1, 2, 3, 4 } end, GetAreaPOIInfo = function(_, i) return { name = P[i][1], textureIndex = P[i][2], position = { GetXY = function() return .1 * i, .5 end } } end, GetAreaPOISecondsLeft = function() return nil end }
+    local A, H, only = 100, 200, 7467
+    C_UIWidgetManager = { GetDoubleStatusBarWidgetVisualizationInfo = function(id) if id == only then return { leftBarValue = A, rightBarValue = H, leftBarMax = 2000 } end end,
+        GetTopCenterWidgetSetID = function() return 1 end, GetAllWidgetsBySetID = function() return { { widgetID = 9000, widgetType = 3 } } end }
+    INSTANCE = 9999; C_Map.GetBestMapForUnit = function() return 2524 end
+    ns.Store().pace, ns.Store().flagPay = nil, nil
+    Fire("PLAYER_ENTERING_WORLD"); Advance(3); eq(ns.CurrentMap(), "d", "Darkspear Islands")
+    local m = ns.BattleModel(); eq(m.score.held.H, 2, "bases of the Horde"); eq(m.score.held.A, 1, "of the Alliance"); eq(m.score.sure, false, "an estimate at first"); eq(m.score.flag, nil, "the flag is not known"); eq(m.score.who, "H", "who wins")
+    local function Steps(n) for _ = 1, n do A, H = A + 3, H + 5; Advance(5) end end
+    Steps(8); m = ns.BattleModel(); near(m.score.pace.H, 1, 0.06, "measured while it runs"); ok(m.score.sure, "no longer an estimate"); near(m.score.ends, 2000 - H, 40, "the end follows")
+    H = H + 80; Fire("CHAT_MSG_BG_SYSTEM_HORDE", "Bob captured the flag!"); Advance(5); m = ns.BattleModel()
+    eq(m.score.flag, 80, "the flag, measured with two bases"); near(m.score.pace.H, 1, 0.06, "the flag does not change the speed kept"); eq(ns.Store().flagPay.d[2][1], 80, "kept for the next ones")
+    -- a flag as the first rise of a new measure must not pass for speed
+    do local old = P[1][2]; P[1][2] = 147; Fire("AREA_POIS_UPDATED"); Advance(1); P[1][2] = old; Fire("AREA_POIS_UPDATED")
+        H = H + 5; Advance(1); H = H + 80; Fire("CHAT_MSG_BG_SYSTEM_HORDE", "Bob captured the flag!"); Advance(5); Steps(8); near(ns.BattleModel().score.pace.H, 1, 0.06, "flag at the start of a measure"); end
+    P[3][2] = 139; Fire("AREA_POIS_UPDATED"); m = ns.BattleModel(); eq(m.score.held.A, 0, "a base being taken is nobody's"); eq(#ns.Store().pace.d[1], 1, "the speed with one base is kept"); eq(m.score.who, "H", "still")
+    NoErrors("islands"); FreeRankBattle:Hide(); ns.DrawBattle(); ns.Diagnose(function() end)
+    only = 9000; A, H = A + 3, H + 5; Advance(3); eq(ns.BattleModel().score.h, H, "the score is found when its number changed")
+    ns.P().battle = false; ns.BattleChanged(); ok(FreeRankBattleIcon:IsShown() and not FreeRankBattle:IsShown(), "the button stays when the window is off"); ns.P().battle = true
+    if ns.WindowShown() then ns.Toggle() end; COMBAT = true; FreeRankBattleIcon:Click(); ok(ns.WindowShown(), "it opens the plan, in a fight too"); COMBAT = false
+    INSTANCE = nil; C_Map.GetBestMapForUnit = was[4]; Fire("PLAYER_ENTERING_WORLD"); Advance(20); ok(not FreeRankBattleIcon:IsShown(), "and leaves with the battleground")
+    C_AreaPoiInfo, C_UIWidgetManager, INSTANCE = was[1], was[2], was[3]
+    for key in pairs(ns.MAPS) do local mm = ns.MAPS[key]; if mm.inst then INSTANCE = mm.inst; Fire("PLAYER_ENTERING_WORLD"); Advance(3); ok(FreeRankBattleIcon:IsShown(), "button in " .. mm.name); INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(20) end end
+    NoErrors("foresee")
+    -- Honor of the session
+    ns.Char().session = nil; HONOR = 5000; Fire("CURRENCY_DISPLAY_UPDATE"); HONOR = 5600; Fire("CURRENCY_DISPLAY_UPDATE"); HONOR = 100; Fire("CURRENCY_DISPLAY_UPDATE"); HONOR = 400; Fire("CURRENCY_DISPLAY_UPDATE")
+    local got, hour = ns.SessionHonor(); eq(got, 900, "Honor of the session, a purchase aside"); eq(hour, nil, "too short for an hourly figure"); Advance(1800); near(select(2, ns.SessionHonor()), 1800, 5, "an hour"); NoErrors("session")
 end
 -- profiles made before 0.2.0: sharing comes on once, and stays off for someone who had turned it off after using it
 do

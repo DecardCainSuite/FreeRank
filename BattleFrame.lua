@@ -83,6 +83,8 @@ local function Build()
         ns.kit:BorderColor(self, C.low[1], C.low[2], C.low[3], 1)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("FreeRank", 1, 1, 1)
+        local got, hour = ns.SessionHonor()
+        if got then GameTooltip:AddDoubleLine("Honor this session", ns.Num(got) .. (hour and ", " .. ns.Num(hour) .. " an hour" or ""), 0.66, 0.68, 0.72, 1, 1, 1) end
         GameTooltip:AddDoubleLine("Left-click", "plan", 0.66, 0.68, 0.72, 1, 1, 1)
         GameTooltip:AddDoubleLine("Right-click", "options", 0.66, 0.68, 0.72, 1, 1, 1)
         GameTooltip:Show()
@@ -111,6 +113,7 @@ local function Build()
 
     ui.mine = ns.Text(f, 22, C.ink); ui.theirs = ns.Text(f, 22, C.muted, "RIGHT")
     ui.note = ns.Text(f, 14, C.muted, "CENTER")
+    ui.pm = ns.Text(f, 12, C.muted); ui.pt = ns.Text(f, 12, C.muted, "RIGHT"); ui.pf = ns.Text(f, 12, C.dim, "CENTER")
     ui.sa = ns.Fill(f, C.H, 1, "ARTWORK"); ui.sa:SetHeight(6)
     ui.sb = ns.Fill(f, C.A, 1, "ARTWORK"); ui.sb:SetHeight(6)
     ui.release = CreateFrame("Button", nil, f)
@@ -198,14 +201,26 @@ function ns.DrawBattle()
         ui.note:ClearAllPoints(); ui.note:SetPoint("CENTER", f, "TOP", 0, -(y + 10))
         local text = mine > theirs and "ahead" or mine < theirs and "behind" or "even"
         if m.map == "w" then text = "flags, first to 3"
-        elseif s.ends then text = (s.who == m.side and "winning in " or "losing in ") .. ns.Clock(s.ends) end
+        elseif s.ends then text = (s.who == m.side and "winning in " or "losing in ") .. (s.sure and "" or "~") .. ns.Clock(s.ends) end
         ui.note:SetText(text)
         local full, sum = W - 2 * PAD, mine + theirs
         local a = sum > 0 and mine / sum or 0.5
         ui.sa:ClearAllPoints(); ui.sa:SetPoint("TOPLEFT", PAD, -(y + 26)); ui.sa:SetWidth(math.max(0.01, a * full - 1)); ui.sa:SetVertexColor(unpack(C[m.side]))
         ui.sb:ClearAllPoints(); ui.sb:SetPoint("TOPRIGHT", -PAD, -(y + 26)); ui.sb:SetWidth(math.max(0.01, (1 - a) * full - 1)); ui.sb:SetVertexColor(unpack(C[foe]))
         y = y + 42
+        -- bases held and points a minute of each side; what a flag gives with yours, once it was measured
+        if s.held then
+            local function say(side)
+                local n = s.held[side]
+                return n .. (n == 1 and " base" or " bases") .. (n > 0 and ", " .. (s.sure and "" or "~") .. ns.Num(s.pace[side] * 60) .. " a min" or "")
+            end
+            ui.pm:ClearAllPoints(); ui.pm:SetPoint("LEFT", f, "TOPLEFT", PAD, -(y - 2)); ui.pm:SetText(say(m.side))
+            ui.pt:ClearAllPoints(); ui.pt:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, -(y - 2)); ui.pt:SetText(say(foe))
+            ui.pf:ClearAllPoints(); ui.pf:SetPoint("CENTER", f, "TOP", 0, -(y - 2)); ui.pf:SetText(s.flag and "flag +" .. ns.Num(s.flag) or "")
+            y = y + 16
+        end
     end
+    for _, o in ipairs({ ui.pm, ui.pt, ui.pf }) do o:SetShown(s ~= nil and s.held ~= nil) end
 
     -- the points of the map; a countdown replaces the name while one is being taken
     local n = 0

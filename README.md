@@ -37,7 +37,7 @@ FreeRank answers one question: **how many battlegrounds are left until rank 14**
 ## In the battleground
 
 - Captures with the time left, and the last moment to take a point back: Arathi Basin, Alterac Valley, Darkspear Islands.
-- Score, with who wins and when at the current pace.
+- Score, with who wins and when, from the bases held and the captures that are running. In Darkspear Islands, also what a flag gives with your number of bases, once it was measured.
 - The next **resurrection wave** of your graveyard, and a Release button when you die.
 - Flag return, and **quick calls**: buttons that speak in the battleground chat. You can change their text.
 
@@ -63,7 +63,7 @@ A compact bar, a summary after each battleground and alerts for a new rank, the 
 ## Commands
 
 - `/frk` opens the window, `/frk options` the settings
-- `/frk test` shows the battleground window with sample data, to place it
+- `/frk test` shows the battleground window with sample data, Arathi Basin then Darkspear Islands, to place it
 - `/frk diag` prints what the game answers, to join to a bug report
 
 ## Free Hub

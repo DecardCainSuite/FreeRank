@@ -50,6 +50,13 @@ for index, side in pairs({ [4] = "A", [14] = "H", [9] = "A", [12] = "H", [17] = 
     [27] = "A", [29] = "H", [32] = "A", [34] = "H", [37] = "A", [39] = "H", [137] = "A", [139] = "H", [142] = "A", [144] = "H",
     [147] = "A", [149] = "H", [152] = "A", [154] = "H", [164 + 2] = "A", [164 + 1] = "H", [208] = "A", [209] = "H",
     [213] = "A", [214] = "H", [218] = "A", [219] = "H" }) do ns.TAKING[index] = side end
+-- Who holds a base, once its icon has a full colour. A base being taken is nobody's.
+ns.OWNER = {}
+for _, i in ipairs({ 18, 23, 28, 33, 38, 136, 141, 146, 151, 162, 205, 210, 215 }) do ns.OWNER[i] = "A" end
+for _, i in ipairs({ 20, 25, 30, 35, 40, 138, 143, 148, 153, 163, 206, 211, 216 }) do ns.OWNER[i] = "H" end
+-- Points a second by number of bases held, until they are measured in your own battlegrounds. Arathi Basin: the usual table.
+-- Darkspear Islands: nothing is published, these are estimates. What a flag gives there is only shown once measured.
+ns.PACE = { a = { [0] = 0, 10 / 12, 10 / 9, 10 / 6, 10 / 3, 30 }, d = { [0] = 0, 1, 1.5, 2, 10 } }
 -- Every icon a capturable point can show: "tower", "gy" (two rows in Alterac Valley) or "base".
 ns.POINT = {}
 for _, i in ipairs({ 6, 9, 10, 11, 12, 50, 51, 52, 53, 54, 55 }) do ns.POINT[i] = "tower" end

@@ -125,6 +125,28 @@ function ns.Changed()
     end)
 end
 
+-- ------------------------------------------------------------ Honor of the session
+-- Only what comes in counts: Honor spent in between takes nothing away. A /reload within ten minutes goes on with the same session.
+local function Session()
+    local honor = ns.Honor()
+    if not honor then return end
+    local c, now = ns.Char(), ns.Now()
+    local s = c.session
+    if not s or now - s.last > 600 then s = { start = now, got = 0, at = honor }; c.session = s end
+    if honor > s.at then s.got = s.got + honor - s.at end
+    s.at, s.last = honor, now
+end
+ns.On("CURRENCY_DISPLAY_UPDATE", function() if ns.ready then Session() end end)
+ns.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, function() ns.Safe("session", Session) end) end)
+C_Timer.NewTicker(60, function() if ns.ready then ns.Safe("session", Session) end end)
+-- Honor gained, and an hour once ten minutes have passed (nil before)
+function ns.SessionHonor()
+    local s = ns.Char().session
+    if not s then return nil end
+    local long = ns.Now() - s.start
+    return s.got, long >= 600 and s.got / long * 3600 or nil
+end
+
 -- ------------------------------------------------------------ loading
 ns.On("ADDON_LOADED", function(name)
     if name ~= ADDON then return end

@@ -6,6 +6,10 @@
 - Players are now recognized by their full name, so class and level are no longer missing.
 - **Sharing is on by default**: your rank points, class and side go to the guild and the group, to players who use FreeRank, never in a battleground. If you had used sharing and turned it off, it stays off. The switches are in the options, World and sharing.
 - **FreeRank button in every battleground**, beside the battleground window: left-click for the plan, right-click for the options.
+- **Time left in Arathi Basin and Darkspear Islands**: worked out from the bases each side holds, with the captures that are running. Bases and points a minute of both sides are shown under the score. A `~` marks an estimate: the real speed is measured while you play, and kept.
+- **Points of a flag in Darkspear Islands** with the number of bases you hold, once FreeRank has seen a capture with that number.
+- **Honor of the session**, and an hour, in the tooltip of the rank bar and of the battleground button.
+- `/frk test` shows Arathi Basin, then Darkspear Islands.
 - **Field of Honor: Week 9**: 200 kills in Alterac Valley, 1,000 points. Week 10 stays unknown until it is published.
 - In Europe, a weekly quest no longer shows as open one week early.
 

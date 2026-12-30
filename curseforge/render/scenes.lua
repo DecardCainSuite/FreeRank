@@ -112,6 +112,7 @@ SCENES = {
     { "card", function() ns.ShowCard({ map = "w", res = "win", rp = 150, honor = 1104, marks = 3, k = 21, d = 4, dur = 1380 }); return FreeRankCard end },
     { "toast", function() ns.Toast(ns.RankIcon(9), "Rank 9", "Centurion"); Advance(1); return FreeRankToast end },
     { "battle", function() ns.BattleDemo("a"); Advance(24); return FreeRankBattleAnchor, FreeRankBattle, FreeRankBattleIcon end, pad = 10 },
+    { "battle_islands", function() ns.BattleDemo("d"); Advance(8); return FreeRankBattleAnchor, FreeRankBattle, FreeRankBattleIcon end, pad = 10 },
     { "battle_dead", function() ns.BattleDemo("a", "dead"); Advance(15.5); return FreeRankBattleAnchor, FreeRankBattle end, pad = 10 },
     { "alterac", function() return Alterac() end, pad = 10 },
     { "alterac_late", function() Fire("PLAYER_LEAVING_WORLD"); INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(1); Advance(3000); INSTANCE = 30; Fire("PLAYER_ENTERING_WORLD"); Advance(125); ns.DrawBattle(); return FreeRankBattleAnchor, FreeRankBattle end, pad = 10 },

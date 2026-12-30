@@ -90,7 +90,15 @@ function ns.Diagnose(say)
     if map then
         local model = ns.BattleModel()
         say("in " .. ns.MAPS[map].name .. ": " .. (model and #model.points or 0) .. " points read, score " .. (model and model.score and (model.score.a .. " - " .. model.score.h) or "not read")
-            .. ", wave " .. (model and model.wave and model.wave.left and ns.Clock(model.wave.left) or "unknown"))
+            .. ", bases " .. (model and model.score and model.score.held and (model.score.held.A .. " - " .. model.score.held.H) or "not read") .. ", wave " .. (model and model.wave and model.wave.left and ns.Clock(model.wave.left) or "unknown"))
+    end
+    if map then for _, w in ipairs(ns.TopWidgets()) do say("  widget " .. w.id .. ", type " .. tostring(w.kind)) end end
+    for _, kind in ipairs({ "pace", "flagPay" }) do
+        for key, byBases in pairs(ns.Store()[kind] or {}) do
+            for n = 0, 5 do local l = byBases[n]; if l and #l > 0 then
+                say(("%s, %d bases: %s measured %d times"):format(ns.MAPS[key].name, n, kind == "pace" and ("%.2f points a second"):format(ns.Median({ unpack(l) })) or ns.Usual(l) .. " points a flag", #l))
+            end end
+        end
     end
     local log = ns.WorldLog()
     say(("open world: %d fights written, last answers about kills:"):format(#log.fights))
