@@ -1,7 +1,7 @@
 <p align="center"><img src="curseforge/images/FreeRank-logo-400.png" width="120" alt="FreeRank logo"></p>
 <h1 align="center">FreeRank</h1>
 <p align="center">Plans your climb to PvP rank 14: battlegrounds left, weekly cap, Call to Arms, match history, gear costs, capture and resurrection timers.</p>
-<p align="center">version <b>0.2.0</b> · WoW Forever (1.60.1) · <code>/frk</code></p>
+<p align="center">version <b>0.2.1</b> · WoW Forever (1.60.1) · <code>/frk</code></p>
 
 ![FreeRank](curseforge/images/frank_1.png)
 

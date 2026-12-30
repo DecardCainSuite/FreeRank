@@ -161,6 +161,44 @@ end
 function ns.CardChanged(m) if card and card:IsShown() and ns.cardOf == m then ns.context = nil; FillCard(m) end end
 
 -- ------------------------------------------------------------ the game's PvP page (Blizzard's PVPRankFrame)
+-- Your honorable kills under your rank points, laid out like the game's inspect page (Blizzard's InspectPVPFrame).
+-- -> lifetime, today; nil for what the game does not answer. A ranked character with no kill at all is no answer either.
+function ns.Kills()
+    local life = ns.Call(GetPVPLifetimeStats)
+    local today = ns.Call(GetPVPSessionStats)
+    if type(life) ~= "number" then return nil end
+    if type(today) ~= "number" or today > life then today = nil end
+    if life == 0 then local r = ns.ReadRank(); if (today or 0) > 0 or not r or r.total > 0 then return nil end end
+    return life, today
+end
+local kills
+local function Kills()
+    local host = _G.PVPRankFrame
+    local above = host and host.MainInfoFrame and host.MainInfoFrame.CurrentRankProgressField
+    if not above then return end
+    if not kills then
+        kills = CreateFrame("Frame", nil, host)
+        kills:SetAllPoints(host)
+        for i, key in ipairs({ "title", "life", "today" }) do
+            local fs = kills:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+            fs:SetJustifyH("CENTER")
+            fs:SetPoint("TOP", above, "BOTTOM", 0, i == 1 and -8 or -6)
+            kills[key], above = fs, fs
+        end
+        kills.title:SetText(HONORABLE_KILLS or "Honorable Kills")
+        ns.killLines = kills
+    end
+    local life, today
+    if ns.P().pvpButton then life, today = ns.Kills() end
+    kills:SetShown(life ~= nil)
+    if not life then return end
+    kills.life:SetText(("%s: %d"):format(HONOR_LIFETIME or "Lifetime", life))
+    kills.today:SetText(today and ("%s: %d"):format(HONOR_TODAY or "Today", today) or "")
+end
+local function KillsChanged() if ns.ready and _G.PVPRankFrame and PVPRankFrame:IsVisible() then Kills() end end
+ns.On("PLAYER_PVP_KILLS_CHANGED", KillsChanged)
+ns.On("CHAT_MSG_COMBAT_HONOR_GAIN", function() C_Timer.After(1, function() ns.Safe("kills", KillsChanged) end) end)
+
 local link
 local function Link()
     local host = _G.PVPRankFrame
@@ -174,4 +212,4 @@ local function Link()
     local c = ns.Context()
     link.label:SetText(c and c.rank < 14 and not c.plan.stuck and (ns.Num(c.plan.n) .. " battlegrounds to Rank " .. c.target) or "FreeRank")
 end
-ns.OnChange(function() if ns.ready then Link() end end)
+ns.OnChange(function() if ns.ready then Link(); Kills() end end)

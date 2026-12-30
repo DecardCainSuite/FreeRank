@@ -318,6 +318,20 @@ do
     C_AreaPoiInfo, C_UIWidgetManager, INSTANCE = was[1], was[2], was[3]
     for key in pairs(ns.MAPS) do local mm = ns.MAPS[key]; if mm.inst then INSTANCE = mm.inst; Fire("PLAYER_ENTERING_WORLD"); Advance(3); ok(FreeRankBattleIcon:IsShown(), "button in " .. mm.name); INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(20) end end
     NoErrors("foresee")
+    -- honorable kills on the game's PvP page
+    do local main = CreateFrame("Frame", nil, UIParent); main:SetSize(398, 464); main:SetPoint("CENTER"); PVPRankFrame = main; main.MainInfoFrame = CreateFrame("Frame", nil, main)
+        local above = main:CreateFontString(); above:SetPoint("TOP", main, "TOP", 0, -330); main.MainInfoFrame.CurrentRankProgressField = above
+        local life, today = 3993, 4; GetPVPLifetimeStats = function() return life, 9 end; GetPVPSessionStats = function() return today, 0 end
+        ns.Changed(); Advance(0.2); local k = ns.killLines; ok(k and k:IsShown(), "kills shown")
+        eq(k.title:GetText(), "Honorable Kills", "title"); eq(k.life:GetText(), "Lifetime: 3993", "lifetime"); eq(k.today:GetText(), "Today: 4", "today")
+        life, today = 3994, 5; Fire("PLAYER_PVP_KILLS_CHANGED", "player"); eq(k.life:GetText() .. k.today:GetText(), "Lifetime: 3994Today: 5", "they follow a kill")
+        today = 0; Fire("PLAYER_PVP_KILLS_CHANGED", "player"); eq(k.today:GetText(), "Today: 0", "a real zero today")
+        today = nil; Fire("PLAYER_PVP_KILLS_CHANGED", "player"); eq(k.today:GetText(), "", "no answer for today: no line"); ok(k:IsShown(), "lifetime stays")
+        life = 0; Fire("PLAYER_PVP_KILLS_CHANGED", "player"); ok(not k:IsShown(), "no kill for a ranked character: nothing shown")
+        life = nil; Fire("PLAYER_PVP_KILLS_CHANGED", "player"); ok(not k:IsShown(), "no answer: nothing shown")
+        life, today = 10, 1; local was = issecretvalue; issecretvalue = function(v) return v == 10 end; Fire("PLAYER_PVP_KILLS_CHANGED", "player"); ok(not k:IsShown(), "a secret value: nothing shown"); issecretvalue = was
+        ns.P().pvpButton = false; ns.Changed(); Advance(0.2); ok(not k:IsShown(), "turned off"); ns.P().pvpButton = true; ns.Changed(); Advance(0.2); ok(k:IsShown(), "and on again")
+        ns.Diagnose(function() end); NoErrors("kills"); main:Hide(); PVPRankFrame = nil; ns.Changed(); Advance(0.2) end
     -- Honor of the session
     ns.Char().session = nil; HONOR = 5000; Fire("CURRENCY_DISPLAY_UPDATE"); HONOR = 5600; Fire("CURRENCY_DISPLAY_UPDATE"); HONOR = 100; Fire("CURRENCY_DISPLAY_UPDATE"); HONOR = 400; Fire("CURRENCY_DISPLAY_UPDATE")
     local got, hour = ns.SessionHonor(); eq(got, 900, "Honor of the session, a purchase aside"); eq(hour, nil, "no battleground yet: no hourly figure")
