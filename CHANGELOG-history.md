@@ -1,3 +1,20 @@
+## FreeRank 0.2.0
+
+- **World**: your killing blows are counted even when they give no Honor, as in the Gurubashi Arena. The kills you helped with still come from the Honor line.
+- **Latest fights**: level, race and class of the other player, how many you were on each side, and whether it was even. Enemies are those seen in the fight, so at least that many. What was not seen stays unknown.
+- **Record against each class**, and an alert when you meet a player who killed you. It can be turned off.
+- Players are now recognized by their full name, so class and level are no longer missing.
+- **Sharing is on by default**: your rank points, class and side go to the guild and the group, to players who use FreeRank, never in a battleground. If you had used sharing and turned it off, it stays off. The switches are in the options, World and sharing.
+- **FreeRank button in every battleground**, beside the battleground window: left-click for the plan, right-click for the options.
+- **Time left in Arathi Basin and Darkspear Islands**: worked out from the bases each side holds, with the captures that are running. Bases and points a minute of both sides are shown under the score. The speeds are those of the game: 1, 1.5, 2 or 25 points a second with 1 to 4 bases in Darkspear Islands. A flag or a base taken later changes the time left. A `~` marks an estimate, when the start of a capture was not seen.
+- **Points of a flag in Darkspear Islands** with the number of bases you hold: 75, 85, 100 or 200.
+- **Matches, clearer**: one column a battleground with what it gave written above, green when won, red when lost, its icon and its day below. Rank points, Honor or reputation.
+- **Gains an hour** of rank points, Honor and reputation, over the whole time spent in battlegrounds, the wait at the gates included. In Matches and, for the session, in the tooltip of the rank bar and of the battleground button.
+- **The line at the bottom of the window** is larger and in colours.
+- `/frk test` shows Arathi Basin, then Darkspear Islands.
+- **Field of Honor: Week 9**: 200 kills in Alterac Valley, 1,000 points. Week 10 stays unknown until it is published.
+- In Europe, a weekly quest no longer shows as open one week early.
+
 ## FreeRank 0.1.6
 
 - **Drop-down lists in Free Hub**: clicking a line of an open list works again.
