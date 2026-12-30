@@ -3,7 +3,7 @@
 
 local ADDON, ns = ...
 
-local min = math.min
+local min, floor = math.min, math.floor
 local b                    -- the battleground being played, nil outside
 
 local function Dist(x1, y1, x2, y2) local dx, dy = (x1 - x2) * 1.5, y1 - y2; return math.sqrt(dx * dx + dy * dy) end
@@ -126,9 +126,13 @@ local function Counter(id)
 end
 -- the known widgets first; when they do not answer, those at the top of the screen that look like a score
 local function Score()
-    if b.map == "d" then
+    -- the same double bar in both battlegrounds on Forever
+    if b.map == "a" or b.map == "d" then
         local a, h, top = Bars(7467)
-        if a and h then return a, h, top end
+        if a and h and top and top >= 500 then return a, h, top end
+    end
+    if b.map == "d" then
+        local a, h, top
         for _, w in ipairs(ns.TopWidgets()) do
             if w.kind == 3 then a, h, top = Bars(w.id); if a and h and top and top >= 500 then return a, h, top end end
         end
@@ -144,8 +148,8 @@ local function Score()
     end
 end
 
--- The speed of each side is measured between two rises of its score while it holds the same number of bases, and kept for the
--- next battlegrounds. A rise far above the others is a flag.
+-- The speed of each side is measured between two rises of its score while it holds the same number of bases, and kept: a check
+-- of the known values (ns.PaceOf), nothing more. A rise far above the others is a flag.
 local function Learned(kind)
     local db = ns.Store()
     db[kind] = db[kind] or {}
@@ -167,7 +171,7 @@ end
 local function EndRun(side)
     local run = b.runs[side]
     local v = RunPace(run)
-    if v and run.n > 0 then Keep("pace", run.n, v); b.paces[run.n] = v end
+    if v and run.n > 0 then Keep("pace", run.n, v) end
     b.runs[side] = nil
 end
 local function Rise(side, value, by, now)
@@ -194,8 +198,17 @@ local function Held()
             if side then held[side] = held[side] + 1 end
         end
     end
-    if not any then return end
-    for _, side in ipairs({ "A", "H" }) do if b.held and b.held[side] ~= held[side] then EndRun(side) end end
+    if not any then
+        -- the icons of the map cannot be read: the counters at the top of the screen (2: held, 1: being taken)
+        local w = Widget("GetDoubleStateIconRowVisualizationInfo", ns.BASES[b.map])
+        local left, right = ns.Field(w, "leftIcons"), ns.Field(w, "rightIcons")
+        if type(left) ~= "table" or type(right) ~= "table" then return end
+        for side, icons in pairs({ A = left, H = right }) do
+            for _, i in ipairs(icons) do if ns.Field(i, "iconState") == 2 then held[side] = held[side] + 1 end end
+        end
+    end
+    b.turned = b.turned or {}
+    for _, side in ipairs({ "A", "H" }) do if b.held and b.held[side] ~= held[side] then EndRun(side); b.turned[side] = GetTime() end end
     b.held = held
 end
 
@@ -219,12 +232,10 @@ end
 local function Foresee(s, now)
     local held = b.held
     if not (held and ns.PACE[b.map]) then return nil end
-    local learned, sure = Learned("pace"), true
-    local function pace(side, n)
-        if b.held[side] == n then local v = RunPace(b.runs[side]); if v then return v end end
-        if b.paces[n] then return b.paces[n] end           -- measured earlier in this one
+    local learned, sure, rough = Learned("pace"), true, false
+    local function pace(_, n)
         local v, known = ns.PaceOf(b.map, n, learned)
-        if not known then sure = false end
+        if not known then sure, rough = false, true end
         return v
     end
     local out = { held = held, pace = { A = pace("A", held.A), H = pace("H", held.H) } }
@@ -232,13 +243,19 @@ local function Foresee(s, now)
     local takes = {}
     for _, c in pairs(b.caps) do
         local left = (c.ends or c.latest) - now
-        if left > 0 then takes[#takes + 1] = { at = left, side = c.side } end
+        -- a capture that just ended counts at once: the map can be a moment late
+        if left > 0 or c.ends and left > -3 then takes[#takes + 1] = { at = math.max(0, left), side = c.side } end
+        if left > 0 and not c.ends then sure = false end
     end
-    -- the score moves by steps: what ran since the last one is counted, for a clock that goes down evenly
-    local a = min(s.top, s.a + min(12, now - s.ta) * out.pace.A)
-    local h = min(s.top, s.h + min(12, now - s.th) * out.pace.H)
+    -- the score moves by steps: what ran since the last one is counted, never more than one step, for a clock that goes down evenly
+    local function Now(side, score, last)
+        local rate = out.pace[side]
+        if b.map == "a" and b.turned and b.turned[side] then last = math.max(last, b.turned[side]) end
+        return min(s.top, score + min(ns.StepOf(b.map, rate), now - last) * rate)
+    end
+    local a, h = Now("A", s.a, s.ta), Now("H", s.h, s.th)
     out.ends, out.who = ns.Project(a, h, s.top, held.A, held.H, takes, pace)
-    out.sure = sure
+    out.sure, out.rough = sure, rough
     if b.map == "d" then out.flag = ns.FlagPay(held[b.side], Learned("flagPay")[held[b.side]]) end
     return out
 end
@@ -287,14 +304,39 @@ ns.On("CHAT_MSG_BG_SYSTEM_NEUTRAL", function(t) Flag(nil, t) end)
 
 -- ------------------------------------------------------------ in and out
 local ticker
+-- What was foreseen along the way, to compare it with the real end (/frk diag): one line every ten seconds, three matches kept.
+local function Trail()
+    local s, now = b.score, GetTime()
+    if not (s and b.held) or b.won then return end
+    if s.a >= s.top or s.h >= s.top then b.won = now; return end
+    if b.trail and now - b.trail[#b.trail][1] < 10 then return end
+    local f = Foresee(s, now)
+    b.trail = b.trail or {}
+    b.trail[#b.trail + 1] = { now, s.a, s.h, b.held.A, b.held.H, f and f.ends, f and f.who }
+end
+local function KeepTrail()
+    if not (b.trail and b.won) then return end
+    local db, out = ns.Store(), { map = b.map }
+    for i, e in ipairs(b.trail) do
+        out[i] = { floor(e[1] - b.trail[1][1] + 0.5), e[2], e[3], e[4], e[5], e[6] and floor(e[6] + 0.5) or false, e[7] }
+    end
+    out.won = floor(b.won - b.trail[1][1] + 0.5)
+    db.trail = db.trail or {}
+    table.insert(db.trail, out)
+    while #db.trail > 3 do table.remove(db.trail, 1) end
+end
 local function Tick()
     if not b then return end
     ReadPoints(); ReadScore(); Life()
+    if ns.PACE[b.map] then
+        if #b.points == 0 then Held() end
+        Trail()
+    end
 end
 local function Enter(key)
     local m = ns.MAPS[key]
     b = { map = key, ui = m.ui, capture = m.capture or 60, side = ns.MatchSide(), caps = {}, calm = {}, points = {}, yards = {},
-          taken = { A = 0, H = 0 }, since = GetTime(), runs = {}, paces = {}, ticks = {}, ups = { A = {}, H = {} }, Held = Held }
+          taken = { A = 0, H = 0 }, since = GetTime(), runs = {}, ticks = {}, ups = { A = {}, H = {} }, Held = Held }
     local run = ns.Call(C_PvP and C_PvP.GetActiveMatchDuration)
     b.fresh = not run or run < 60 or run > 21600          -- here since the start: the flags can be counted
     ticker = ticker or C_Timer.NewTicker(1, function() ns.Safe("battle", Tick) end)
@@ -305,6 +347,7 @@ local function Enter(key)
 end
 local function Leave()
     EndRun("A"); EndRun("H")
+    ns.Safe("trail", KeepTrail)
     b = nil
     if ticker then ticker:Cancel(); ticker = nil end
     ns.BattleChanged()
@@ -335,9 +378,9 @@ function ns.BattleModel()
         if s then
             local t, who = ns.ScoreEnd(s)
             if t then t = math.max(0, t - (now - (s.at or now))) end
-            out.score = { a = s.a, h = s.h, top = s.top, ends = t, who = who, sure = true }
+            out.score = { a = s.a, h = s.h, top = s.top, ends = t, who = who, sure = false }
             local f = Foresee(s, now)
-            if f then for _, k in ipairs({ "ends", "who", "sure", "held", "pace", "flag" }) do out.score[k] = f[k] end end
+            if f then for _, k in ipairs({ "ends", "who", "sure", "rough", "held", "pace", "flag" }) do out.score[k] = f[k] end end
         elseif b.map == "w" and b.fresh then out.score = { a = b.taken.A, h = b.taken.H, top = 3 } end
     end
     if p.captures then
@@ -398,7 +441,7 @@ function ns.BattleDemo(key, life)
         local ends, who = ns.Project(me == "A" and mine or theirs, me == "H" and mine or theirs, 2000, me == "A" and nm or nt, me == "H" and nm or nt, takes, pace)
         local sample = {
             map = key, side = me, dead = life == "dead", ghost = life == "ghost", rows = {},
-            score = { a = me == "A" and 1120 or 980, h = me == "H" and 1120 or 980, top = 2000, ends = ends - e, who = who, sure = false,
+            score = { a = me == "A" and 1120 or 980, h = me == "H" and 1120 or 980, top = 2000, ends = ends - e, who = who, sure = true,
                 held = { [me] = nm, [foe] = nt }, pace = { [me] = pace(me, nm), [foe] = pace(foe, nt) }, flag = key == "d" and ns.FlagPay(nm) or nil },
             points = {
                 { label = "Stables", kind = "base", texture = icon(36, foe) },

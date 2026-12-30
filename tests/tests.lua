@@ -60,7 +60,7 @@ Advance(20); near(ns.BattleModel().rows[1].left, 40, 1.1, "counts down")
 POIS[2][2] = 24; Fire("AREA_POIS_UPDATED"); m = ns.BattleModel(); near(m.rows[1].left, 60, 1.1, "taken back: starts again"); ok(not m.rows[1].theirs, "ours now")
 POIS[2][2] = 25; Fire("AREA_POIS_UPDATED"); eq(#ns.BattleModel().rows, 0, "captured: the row leaves")
 for _ = 1, 40 do A, H = A + 10, H + 20; Advance(1) end
-m = ns.BattleModel(); near(m.score.ends, (2000 - H) / 20, 8, "end of the match from the scores"); eq(m.score.who, "H", "and who wins")
+m = ns.BattleModel(); near(m.score.ends, (2000 - H) / (10 / 12), 13, "end of the match from the bases held"); eq(m.score.who, "H", "and who wins")
 -- death, release, wave
 COMBAT = true
 DEAD, POS = true, { .5, .52 }; Fire("PLAYER_DEAD"); Advance(1); ok(ns.BattleModel().dead, "dead")
@@ -273,10 +273,13 @@ do
     t, who, fa, fh = ns.Project(1000, 1000, 2000, 2, 1, {}, flat); eq(t, 500, "alone"); eq(who, "A", "the faster one"); eq(fh, 1500, "score of the other")
     t, who = ns.Project(1000, 1000, 2000, 1, 1, { { at = 60, side = "H" } }, flat); eq(t, 60 + 940 / 2, "a running capture is counted"); eq(who, "H", "and changes the winner")
     eq(ns.Project(0, 0, 2000, 0, 0, {}, flat), nil, "nobody scores: no guess")
-    eq(ns.PaceOf("a", 2, { [2] = { 5 } }), 10 / 9, "one sample is not enough"); eq(ns.PaceOf("a", 2, { [2] = { 5, 5, 90 } }), 5, "the middle one of the measured")
+    eq(ns.PaceOf("a", 2, { [2] = { 5, 5, 5, 5 } }), 10 / 9, "four samples do not replace a known value"); eq(ns.PaceOf("a", 2, { [2] = { 5, 5, 5.1, 5, 4.9 } }), 5, "five that agree do")
+    eq(ns.PaceOf("a", 2, { [2] = { 5, 5, 90, 5, 5 } }), 10 / 9, "not when one of them disagrees"); eq(ns.PaceOf("d", 3, { [3] = { 1.98, 1.98, 1.97, 1.99, 2 } }), 2, "a measure close to the known value changes nothing")
+    eq(table.concat({ ns.PaceOf("d", 1), ns.PaceOf("d", 2), ns.PaceOf("d", 3), (ns.PaceOf("d", 4)) }, "|"):gsub("true|?", ""), "1|1.5|2|25", "speeds of Darkspear Islands")
+    do local g = ns.TrailGaps({ won = 400, { 100, 0, 0, 1, 1, 310, "A" }, { 215, 0, 0, 1, 1, false }, { 338, 0, 0, 1, 1, 60, "A" } }); eq(#g, 2, "the moments known"); eq(g[1].said - g[1].left, 10, "ten seconds too long"); eq(g[2].left, 62, "one minute before the end") end
     eq(ns.Usual({ 75, 85, 75 }), 75, "usual"); eq(ns.Usual({}), nil, "nothing measured")
     for i, o in pairs(ns.OWNER) do ok(ns.POINT[i] == "base" and not ns.TAKING[i], "icon " .. i .. " is a held base") end
-    -- Darkspear Islands played: two bases to one, by steps of 5 and 3, a flag of 80 for the Horde
+    -- Darkspear Islands played: two bases to one, 3 and 2 points every two seconds, a flag of 80 for the Horde
     local was = { C_AreaPoiInfo, C_UIWidgetManager, INSTANCE, C_Map.GetBestMapForUnit }
     local P = { { "Shipwreck Cove", 148 }, { "Abandoned Tower", 153 }, { "Camp", 136 }, { "Ruins", 140 } }
     C_AreaPoiInfo = { GetAreaPOIForMap = function() return { 1, 2, 3, 4 } end, GetAreaPOIInfo = function(_, i) return { name = P[i][1], textureIndex = P[i][2], position = { GetXY = function() return .1 * i, .5 end } } end, GetAreaPOISecondsLeft = function() return nil end }
@@ -286,16 +289,28 @@ do
     INSTANCE = 9999; C_Map.GetBestMapForUnit = function() return 2524 end
     ns.Store().pace, ns.Store().flagPay = nil, nil
     Fire("PLAYER_ENTERING_WORLD"); Advance(3); eq(ns.CurrentMap(), "d", "Darkspear Islands")
-    local m = ns.BattleModel(); eq(m.score.held.H, 2, "bases of the Horde"); eq(m.score.held.A, 1, "of the Alliance"); eq(m.score.sure, false, "an estimate at first"); eq(m.score.flag, 85, "the flag with two bases, as in Eye of the Storm"); eq(m.score.who, "H", "who wins")
-    local function Steps(n) for _ = 1, n do A, H = A + 3, H + 5; Advance(5) end end
-    Steps(8); m = ns.BattleModel(); near(m.score.pace.H, 1, 0.06, "measured while it runs"); ok(m.score.sure, "no longer an estimate"); near(m.score.ends, 2000 - H, 40, "the end follows")
+    local m = ns.BattleModel(); eq(m.score.held.H, 2, "bases of the Horde"); eq(m.score.held.A, 1, "of the Alliance"); eq(m.score.sure, true, "known from the start"); eq(m.score.pace.H, 1.5, "two bases"); eq(m.score.pace.A, 1, "one base"); eq(m.score.flag, 85, "the flag with two bases"); eq(m.score.who, "H", "who wins")
+    local function Steps(n) for _ = 1, n * 5 / 2 do A, H = A + 2, H + 3; Advance(2) end end
+    Steps(8); m = ns.BattleModel(); near(m.score.ends, (2000 - H) / 1.5, 2.1, "the end follows")
     H = H + 80; Fire("CHAT_MSG_BG_SYSTEM_HORDE", "Bob captured the flag!"); Advance(5); m = ns.BattleModel()
-    eq(m.score.flag, 85, "seen once: the usual value stays"); eq(ns.FlagPay(2, { 87, 87 }), 85, "a step with the flag is no difference"); eq(ns.FlagPay(2, { 120, 85, 120 }), 120, "another value seen twice"); eq(ns.FlagPay(0), nil, "no base, no points"); near(m.score.pace.H, 1, 0.06, "the flag does not change the speed kept"); eq(ns.Store().flagPay.d[2][1], 80, "kept for the next ones")
+    eq(m.score.flag, 85, "seen once: the usual value stays"); eq(ns.FlagPay(2, { 87, 87 }), 85, "a step with the flag is no difference"); eq(ns.FlagPay(2, { 120, 85, 120 }), 85, "another value seen twice is not enough"); eq(ns.FlagPay(2, { 120, 85, 120, 120 }), 120, "three times is"); eq(ns.FlagPay(0), nil, "no base, no points"); near(ns.Store().pace and ns.Store().pace.d[2] and ns.Store().pace.d[2][1] or 1.5, 1.5, 0.06, "the flag does not change the speed kept"); eq(ns.Store().flagPay.d[2][1], 80, "kept for the next ones")
     -- a flag as the first rise of a new measure must not pass for speed
     do local old = P[1][2]; P[1][2] = 147; Fire("AREA_POIS_UPDATED"); Advance(1); P[1][2] = old; Fire("AREA_POIS_UPDATED")
-        H = H + 5; Advance(1); H = H + 80; Fire("CHAT_MSG_BG_SYSTEM_HORDE", "Bob captured the flag!"); Advance(5); Steps(8); near(ns.BattleModel().score.pace.H, 1, 0.06, "flag at the start of a measure"); end
-    P[3][2] = 139; Fire("AREA_POIS_UPDATED"); m = ns.BattleModel(); eq(m.score.held.A, 0, "a base being taken is nobody's"); eq(#ns.Store().pace.d[1], 1, "the speed with one base is kept"); eq(m.score.who, "H", "still")
+        H = H + 3; Advance(1); H = H + 80; Fire("CHAT_MSG_BG_SYSTEM_HORDE", "Bob captured the flag!"); Advance(5); Steps(8); P[1][2] = 147; Fire("AREA_POIS_UPDATED"); P[1][2] = old; Fire("AREA_POIS_UPDATED"); for _, v in ipairs(ns.Store().pace.d[2]) do near(v, 1.5, 0.06, "flag at the start of a measure") end; end
+    P[3][2] = 139; Fire("AREA_POIS_UPDATED"); m = ns.BattleModel(); eq(m.score.held.A, 0, "a base being taken is nobody's"); near(ns.Store().pace.d[1][1], 1, 0.2, "the speed with one base is kept"); eq(m.score.sure, true, "a capture seen from its start"); eq(m.score.who, "H", "still")
     NoErrors("islands"); FreeRankBattle:Hide(); ns.DrawBattle(); ns.Diagnose(function() end)
+    -- the icons gone: the counters at the top of the screen, 2 = held
+    do local api = C_AreaPoiInfo; C_AreaPoiInfo = nil
+        local st = function(...) local t = {}; for i, v in ipairs({ ... }) do t[i] = { iconState = v } end return t end
+        C_UIWidgetManager.GetDoubleStateIconRowVisualizationInfo = function(id) if id == 7860 then return { leftIcons = st(2, 1, 0, 2, 1), rightIcons = st(0, 0, 2, 0, 0) } end end
+        INSTANCE = nil; C_Map.GetBestMapForUnit = was[4]; Fire("PLAYER_ENTERING_WORLD"); Advance(20)
+        INSTANCE = 9999; C_Map.GetBestMapForUnit = function() return 2524 end; Fire("PLAYER_ENTERING_WORLD"); Advance(3)
+        local s = ns.BattleModel().score; eq(s.held.A .. "-" .. s.held.H, "2-1", "bases from the counters"); eq(s.who, "A", "and who wins")
+        -- to the end: what was foreseen is kept beside the real end
+        for _ = 1, 40 do A, H = A + 3, H + 2; Advance(2) end; A = 2000; Advance(2)
+        INSTANCE = nil; C_Map.GetBestMapForUnit = was[4]; Fire("PLAYER_ENTERING_WORLD"); Advance(20)
+        local t = ns.Store().trail; eq(#t, 1, "one trail kept"); near(t[1].won, 82, 3, "its end"); ok(#t[1] >= 7, "a line every ten seconds"); ns.Diagnose(function() end); NoErrors("trail"); ns.Store().trail = nil
+        A, H = 700, 800; C_AreaPoiInfo = api; INSTANCE = 9999; C_Map.GetBestMapForUnit = function() return 2524 end; Fire("PLAYER_ENTERING_WORLD"); Advance(3) end
     only = 9000; A, H = A + 3, H + 5; Advance(3); eq(ns.BattleModel().score.h, H, "the score is found when its number changed")
     ns.P().battle = false; ns.BattleChanged(); ok(FreeRankBattleIcon:IsShown() and not FreeRankBattle:IsShown(), "the button stays when the window is off"); ns.P().battle = true
     if ns.WindowShown() then ns.Toggle() end; COMBAT = true; FreeRankBattleIcon:Click(); ok(ns.WindowShown(), "it opens the plan, in a fight too"); COMBAT = false

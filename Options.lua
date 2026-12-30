@@ -96,9 +96,15 @@ function ns.Diagnose(say)
     for _, kind in ipairs({ "pace", "flagPay" }) do
         for key, byBases in pairs(ns.Store()[kind] or {}) do
             for n = 0, 5 do local l = byBases[n]; if l and #l > 0 then
-                say(("%s, %d bases: %s measured %d times"):format(ns.MAPS[key].name, n, kind == "pace" and ("%.2f points a second"):format(ns.Median({ unpack(l) })) or ns.Usual(l) .. " points a flag", #l))
+                say(("%s, %d bases: %s measured %d times (known: %s)"):format(ns.MAPS[key].name, n, kind == "pace" and ("%.2f points a second"):format(ns.Median({ unpack(l) })) or ns.Usual(l) .. " points a flag", #l,
+                    kind == "pace" and ("%.2f"):format(ns.PACE[key][n] or 0) or tostring(ns.FLAG_PAY[n])))
             end end
         end
+    end
+    for _, t in ipairs(ns.Store().trail or {}) do
+        local said = {}
+        for _, g in ipairs(ns.TrailGaps(t)) do said[#said + 1] = ns.Clock(g.said) .. " with " .. ns.Clock(g.left) .. " really left" end
+        say(ns.MAPS[t.map].name .. ", time left foreseen: " .. (#said > 0 and table.concat(said, ", ") or "too short to tell"))
     end
     local log = ns.WorldLog()
     say(("open world: %d fights written, last answers about kills:"):format(#log.fights))

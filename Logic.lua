@@ -292,17 +292,38 @@ function ns.ScanCaptures(caps, calm, points, total, now)
 end
 
 -- ------------------------------------------------------------ the end of a battleground of resources
--- Points a second of a side that holds n bases: measured (two samples or more, the middle one) or the table. Second: measured or not.
+-- Points a second of a side that holds n bases: the known value. What was measured takes its place only when it is clearly
+-- something else, again and again: five samples that agree with each other, more than a tenth away. Second: sure or not.
 function ns.PaceOf(map, n, learned)
     if n == 0 then return 0, true end
-    local list = learned and learned[n]
-    if list and #list >= 2 then
-        local copy = {}
-        for i, v in ipairs(list) do copy[i] = v end
-        return ns.Median(copy), true
+    local known, list = ns.PACE[map] and ns.PACE[map][n], learned and learned[n] or {}
+    if #list < (known and 5 or 2) then return known, known ~= nil end
+    local copy = {}
+    for i, v in ipairs(list) do copy[i] = v end
+    local mid = ns.Median(copy)
+    if not known then return mid, false end
+    if math.abs(mid - known) <= known * 0.1 then return known, true end
+    for _, v in ipairs(list) do if math.abs(v - mid) > mid * 0.05 then return known, true end end
+    return mid, true
+end
+-- How long the game waits between two rises of the score.
+function ns.StepOf(map, rate)
+    if map == "d" then return 2 end
+    return rate >= 30 and 1 or rate > 0 and 10 / rate or 0
+end
+-- How far the end foreseen was from the real one: trail = { won = date, { t, a, h, na, nh, ends, who }, ... }.
+-- Returns { { left = real seconds left, said = seconds foreseen }, ... } at about 5, 3 and 1 minutes before the end.
+function ns.TrailGaps(trail)
+    local out = {}
+    for _, want in ipairs({ 300, 180, 60 }) do
+        local best
+        for _, e in ipairs(trail) do
+            local left = trail.won - e[1]
+            if e[6] and math.abs(left - want) <= 10 and (not best or math.abs(left - want) < math.abs(best.left - want)) then best = { left = left, said = e[6] } end
+        end
+        out[#out + 1] = best
     end
-    local t = ns.PACE[map]
-    return t and t[n], false
+    return out
 end
 -- When the first side reaches the top, counting the captures that are running: takes = { { at = seconds from now, side }, ... }.
 -- pace(side, n) -> points a second. Returns seconds, side, final a, final h; nil when nobody gets there within an hour.
@@ -332,12 +353,12 @@ function ns.Usual(list)
     return best
 end
 
--- What a flag gives in Darkspear Islands with n bases: the usual value, or another one once it was seen twice (a step of the
+-- What a flag gives in Darkspear Islands with n bases: the usual value, or another one once it was seen three times (a step of the
 -- bases can fall in the same second as the flag: up to ten points more are not a difference).
 function ns.FlagPay(n, seen)
     local known, usual, times = ns.FLAG_PAY[n], ns.Usual(seen), 0
     for _, v in ipairs(seen or {}) do if v == usual then times = times + 1 end end
-    if known and times >= 2 and (usual < known or usual > known + 10) then return usual end
+    if known and times >= 3 and (usual < known or usual > known + 10) then return usual end
     return known
 end
 

@@ -207,11 +207,11 @@ function ns.DrawBattle()
         ui.sa:ClearAllPoints(); ui.sa:SetPoint("TOPLEFT", PAD, -(y + 26)); ui.sa:SetWidth(math.max(0.01, a * full - 1)); ui.sa:SetVertexColor(unpack(C[m.side]))
         ui.sb:ClearAllPoints(); ui.sb:SetPoint("TOPRIGHT", -PAD, -(y + 26)); ui.sb:SetWidth(math.max(0.01, (1 - a) * full - 1)); ui.sb:SetVertexColor(unpack(C[foe]))
         y = y + 42
-        -- bases held and points a minute of each side; what a flag gives with yours, once it was measured
+        -- bases held and points a minute of each side; what a flag gives with yours
         if s.held then
             local function say(side)
                 local n = s.held[side]
-                return n .. (n == 1 and " base" or " bases") .. (n > 0 and ", " .. (s.sure and "" or "~") .. ns.Num(s.pace[side] * 60) .. " a min" or "")
+                return n .. (n == 1 and " base" or " bases") .. (n > 0 and ", " .. (s.rough and "~" or "") .. ns.Num(s.pace[side] * 60) .. " a min" or "")
             end
             ui.pm:ClearAllPoints(); ui.pm:SetPoint("LEFT", f, "TOPLEFT", PAD, -(y - 2)); ui.pm:SetText(say(m.side))
             ui.pt:ClearAllPoints(); ui.pt:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, -(y - 2)); ui.pt:SetText(say(foe))
