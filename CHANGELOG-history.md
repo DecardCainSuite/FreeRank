@@ -1,3 +1,7 @@
+## FreeRank 0.1.6
+
+- **Drop-down lists in Free Hub**: clicking a line of an open list works again.
+
 ## FreeRank 0.1.5
 
 - **Reputation in Matches**: for each battleground, your standing, how many battlegrounds are left to the next one and to Exalted, and what one gives you on average.
