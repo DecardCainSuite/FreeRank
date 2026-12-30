@@ -21,7 +21,7 @@
 <td width="50%" valign="top"><img src="curseforge/images/frank_7.png" alt="Out in the world"><br><b>Out in the world</b><br><sub>Kills and deaths outside battlegrounds, by zone and by player.</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="curseforge/images/frank_8.png" alt="Side by side"><br><b>Side by side</b><br><sub>Your characters on one ladder, with your guild or group if you share.</sub></td>
+<td width="50%" valign="top"><img src="curseforge/images/frank_8.png" alt="Side by side"><br><b>Side by side</b><br><sub>Your characters on one ladder, with the players of your guild and group who use FreeRank.</sub></td>
 </tr>
 </table>
 

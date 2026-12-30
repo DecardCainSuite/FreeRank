@@ -124,9 +124,9 @@
   {
    "wide": true,
    "title": "Side by side",
-   "text": "Your characters on one ladder, with your guild or group if you share.",
+   "text": "Your characters on one ladder, with the players of your guild and group who use FreeRank.",
    "bullets": [
-    "Sharing is off until you turn it on",
+    "Sharing is on by default, one click turns it off",
     "Only rank points, class and side are sent",
     "Never in a battleground"
    ],

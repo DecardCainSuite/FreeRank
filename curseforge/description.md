@@ -17,7 +17,7 @@
 5. `images/frank_5.png` — **Your PvP gear, priced** — The items of your class by slot, and what your list still costs.
 6. `images/frank_6.png` — **Every match counts** — Each battleground is written down with what it really gave.
 7. `images/frank_7.png` — **Out in the world** — Kills and deaths outside battlegrounds, by zone and by player.
-8. `images/frank_8.png` — **Side by side** — Your characters on one ladder, with your guild or group if you share.
+8. `images/frank_8.png` — **Side by side** — Your characters on one ladder, with the players of your guild and group who use FreeRank.
 
 The pictures are drawn outside the game by running the addon's own code, with the game's icons and made-up players: see `curseforge/shots/README.md`.
 
