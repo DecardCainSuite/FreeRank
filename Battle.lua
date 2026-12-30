@@ -239,7 +239,7 @@ local function Foresee(s, now)
     local h = min(s.top, s.h + min(12, now - s.th) * out.pace.H)
     out.ends, out.who = ns.Project(a, h, s.top, held.A, held.H, takes, pace)
     out.sure = sure
-    if b.map == "d" then out.flag = ns.Usual(Learned("flagPay")[held[b.side]]) end
+    if b.map == "d" then out.flag = ns.FlagPay(held[b.side], Learned("flagPay")[held[b.side]]) end
     return out
 end
 -- what a captured flag gave: the rise of the score around the message, far above the usual step
@@ -381,7 +381,7 @@ function ns.BattleDemo(key, life)
     if ns.demo and not key then
         if ns.demoMap == "d" then ns.demo = nil; ns.BattleChanged(); return end
         key = "d"
-        ns.Print("sample of Darkspear Islands: the points of the flag are made up. /frk test again to close")
+        ns.Print("sample of Darkspear Islands. /frk test again to close")
     end
     key = key or "a"
     ns.demoMap = key
@@ -399,7 +399,7 @@ function ns.BattleDemo(key, life)
         local sample = {
             map = key, side = me, dead = life == "dead", ghost = life == "ghost", rows = {},
             score = { a = me == "A" and 1120 or 980, h = me == "H" and 1120 or 980, top = 2000, ends = ends - e, who = who, sure = false,
-                held = { [me] = nm, [foe] = nt }, pace = { [me] = pace(me, nm), [foe] = pace(foe, nt) }, flag = key == "d" and 75 or nil },
+                held = { [me] = nm, [foe] = nt }, pace = { [me] = pace(me, nm), [foe] = pace(foe, nt) }, flag = key == "d" and ns.FlagPay(nm) or nil },
             points = {
                 { label = "Stables", kind = "base", texture = icon(36, foe) },
                 { label = "Lumber Mill", kind = "base", texture = icon(21, foe, true), name = "Lumber Mill" },

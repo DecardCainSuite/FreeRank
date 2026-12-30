@@ -60,6 +60,7 @@ local function Over(winner, duration)
     if type(duration) == "number" and duration > 21600 then duration = duration / 1000 end
     local here = ns.Now() - m.t
     m.dur = type(duration) == "number" and duration > 0 and math.floor(duration + 0.5) or here
+    m.spent = here                                        -- the wait at the gates included, a late entry not
     if m.dur - here > 180 then m.late = true end          -- joined while it was running: its reputation is only a part
     -- the board fills a moment later
     local function try(left)

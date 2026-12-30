@@ -139,12 +139,24 @@ end
 ns.On("CURRENCY_DISPLAY_UPDATE", function() if ns.ready then Session() end end)
 ns.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, function() ns.Safe("session", Session) end) end)
 C_Timer.NewTicker(60, function() if ns.ready then ns.Safe("session", Session) end end)
--- Honor gained, and an hour once ten minutes have passed (nil before)
+-- Honor gained, and what the battlegrounds of the session gave an hour spent in them (nil before the first one)
 function ns.SessionHonor()
     local s = ns.Char().session
     if not s then return nil end
-    local long = ns.Now() - s.start
-    return s.got, long >= 600 and s.got / long * 3600 or nil
+    local r = ns.Rates(ns.Char().matches, s.start)
+    return s.got, r.n > 0 and r or nil
+end
+function ns.SessionTip()
+    local got, r = ns.SessionHonor()
+    if not got then return end
+    local C = ns.C
+    local function line(label, text, color) GameTooltip:AddDoubleLine(label, text, 0.66, 0.68, 0.72, color[1], color[2], color[3]) end
+    line("Honor this session", ns.Num(got), C.gold)
+    if not r then return end
+    line("Time in battlegrounds", math.floor(r.sec / 60 + 0.5) .. " min over " .. r.n, C.ink)
+    if r.rp then line("Rank points an hour in them", ns.Num(r.rp), C.accent) end
+    if r.honor then line("Honor an hour in them", ns.Num(r.honor), C.gold) end
+    if r.rep then line("Reputation an hour in them", ns.Num(r.rep), C.rep) end
 end
 
 -- ------------------------------------------------------------ loading

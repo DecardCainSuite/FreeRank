@@ -168,8 +168,15 @@ function ns.Minutes(matches)
     return sum / n / 60
 end
 
--- one line per battleground: { won, lost, rate = points an hour inside, kills, deaths }
-function ns.MapStats(matches)
+-- What counts for an hourly figure: kind = "rp" (rank points), "honor" or "rep" (reputation). The time is the whole time spent
+-- in the battleground, from the entry to the end; matches written before it was kept have the length the game gave.
+function ns.Spent(m) return m.spent or m.dur or 0 end
+local function Counts(m, kind)
+    return Decided(m) and m[kind] ~= nil and ns.Spent(m) > 60 and not (kind == "rp" and m.capped) and not (kind == "rep" and m.quest)
+end
+-- one line per battleground: { won, lost, rate = gain an hour, kills, deaths }
+function ns.MapStats(matches, kind)
+    kind = kind or "rp"
     local out = {}
     for key in pairs(ns.MAPS) do out[key] = { won = 0, lost = 0, points = 0, sec = 0, k = 0, d = 0 } end
     for _, m in ipairs(matches) do
@@ -177,22 +184,34 @@ function ns.MapStats(matches)
         if s and Decided(m) then
             if m.res == "win" then s.won = s.won + 1 else s.lost = s.lost + 1 end
             s.k, s.d = s.k + (m.k or 0), s.d + (m.d or 0)
-            if m.rp and not m.capped and (m.dur or 0) > 60 then s.points, s.sec = s.points + m.rp, s.sec + m.dur end
+            if Counts(m, kind) then s.points, s.sec = s.points + m[kind], s.sec + ns.Spent(m) end
         end
     end
     for _, s in pairs(out) do s.rate = s.sec > 0 and s.points / s.sec * 3600 or 0 end
     return out
 end
+-- the three hourly figures of the battlegrounds entered since a date: { n, sec, rp, honor, rep }, a figure is nil when nothing counts
+function ns.Rates(matches, since)
+    local out = { n = 0, sec = 0 }
+    for _, kind in ipairs({ "rp", "honor", "rep" }) do
+        local got, sec = 0, 0
+        for _, m in ipairs(matches) do if m.t >= since and Counts(m, kind) then got, sec = got + m[kind], sec + ns.Spent(m) end end
+        out[kind] = sec > 0 and got / sec * 3600 or nil
+    end
+    for _, m in ipairs(matches) do if m.t >= since and Decided(m) then out.n, out.sec = out.n + 1, out.sec + ns.Spent(m) end end
+    return out
+end
 
--- points an hour by week day (1 = Monday) and slot of four hours; dateOf(t) -> week day, hour
-function ns.Heat(matches, dateOf)
+-- gain an hour by week day (1 = Monday) and slot of four hours; dateOf(t) -> week day, hour
+function ns.Heat(matches, dateOf, kind)
+    kind = kind or "rp"
     local out, top = {}, 0
     for _, m in ipairs(matches) do
-        if Decided(m) and m.rp and not m.capped and (m.dur or 0) > 60 then
+        if Counts(m, kind) then
             local day, hour = dateOf(m.t)
             local key = day * 10 + floor(hour / 4)
             local c = out[key] or { points = 0, sec = 0, n = 0 }
-            c.points, c.sec, c.n = c.points + m.rp, c.sec + m.dur, c.n + 1
+            c.points, c.sec, c.n = c.points + m[kind], c.sec + ns.Spent(m), c.n + 1
             out[key] = c
         end
     end
@@ -311,6 +330,15 @@ function ns.Usual(list)
     for _, v in ipairs(list or {}) do n[v] = (n[v] or 0) + 1 end
     for v, k in pairs(n) do if not best or k > n[best] or k == n[best] and v < best then best = v end end
     return best
+end
+
+-- What a flag gives in Darkspear Islands with n bases: the usual value, or another one once it was seen twice (a step of the
+-- bases can fall in the same second as the flag: up to ten points more are not a difference).
+function ns.FlagPay(n, seen)
+    local known, usual, times = ns.FLAG_PAY[n], ns.Usual(seen), 0
+    for _, v in ipairs(seen or {}) do if v == usual then times = times + 1 end end
+    if known and times >= 2 and (usual < known or usual > known + 10) then return usual end
+    return known
 end
 
 -- ------------------------------------------------------------ tooltips

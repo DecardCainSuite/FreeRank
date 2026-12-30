@@ -51,8 +51,7 @@ local function BuildBar()
         GameTooltip:AddLine(ns.RankTitle(c.rank), 1, 1, 1)
         GameTooltip:AddDoubleLine("Rank " .. math.min(14, c.rank + 1), ns.Num(c.pts) .. " / " .. ns.Num(c.need), 0.66, 0.68, 0.72, 1, 1, 1)
         GameTooltip:AddDoubleLine("Left this week", ns.Num(c.room), 0.66, 0.68, 0.72, 1, 1, 1)
-        local got, hour = ns.SessionHonor()
-        if got then GameTooltip:AddDoubleLine("Honor this session", ns.Num(got) .. (hour and ", " .. ns.Num(hour) .. " an hour" or ""), 0.66, 0.68, 0.72, 1, 1, 1) end
+        ns.SessionTip()
         if not c.plan.stuck and c.rank < 14 then GameTooltip:AddDoubleLine("Rank " .. c.target, ns.Day(c.plan.t), 0.66, 0.68, 0.72, 1, 1, 1) end
         GameTooltip:Show()
     end)

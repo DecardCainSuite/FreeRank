@@ -162,7 +162,7 @@ local function DrawWorld(c)
     w.none:SetShown(not any); w.t1:SetShown(any)
     local r = ns.Char().rank
     local week = r and log.weeks[r.season.week]
-    ns.Foot(any and "Light: you killed them. Dark: they killed you. Enemies are those seen in the fight: there may have been more" or "Kills and deaths out of battlegrounds are written here, on this computer only",
+    ns.Foot(any and "Light: your kills. Dark: your deaths. There may have been more enemies than those seen" or "Kills and deaths out of battlegrounds are written here, on this computer only",
         week and ("%d kills, %d deaths this week"):format(week.k, week.d) or "")
 end
 ns.AddPage("world", "World", { build = BuildWorld, draw = DrawWorld, empty = true })

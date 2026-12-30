@@ -1,6 +1,6 @@
 """Draws the windows of a Free addon from its real Lua code, without the game.
 
-  python3 curseforge/render/render.py [scene name part]      (from the repository folder)
+  python3 curseforge/render/render.py [scene name part, or =name]      (from the repository folder)
 
 wow_ui.lua keeps the anchors, sizes, colours and texts the addon sets; wow_data.lua and scenes.lua stand for the game's
 API with made-up data; this script loads the addon's .toc and paints each scene to curseforge/shots/<scene>.png.
@@ -255,7 +255,7 @@ for scene in G.SCENES.values():
     errs = db and db.errors
     if errs and len(errs) and ADDON != "FreeBugs":
         raise SystemExit("%s: %s: %s" % (scene[1], errs[1].where, errs[1].msg))
-    if ONLY not in scene[1]:
+    if ONLY[1:] != scene[1] if ONLY.startswith("=") else ONLY not in scene[1]:
         continue
     frames = [f for f in (res if isinstance(res, tuple) else (res,))]
     pad = scene.pad or 0

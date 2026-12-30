@@ -91,6 +91,7 @@ local function Open(key) if not filled then filled = true; Fill() end ns.demo = 
 SCENES = {
     { "plan", function() return Open("plan") end },
     { "matches", function() return Open("matches") end },
+    { "matches_honor", function() Open("matches"); ns.MatchesMode("honor"); ns.Hint("Darkspear Islands, won, +150 rank points, +1,240 reputation (a quest was handed in, not in the average), 1,008 Honor, 50 kills, 2 deaths, 18 min, 29 Dec 14:05"); return ns.window end },
     { "matches_rep", function() Open("matches"); ns.MatchesMode("rep"); return ns.window end },
     { "matches_few", function() local all = ns.Char().matches; ns.Char().matches = { { t = time() - 9000, map = "v", res = "loss", dur = 732, rp = 0, rep = 1231, honor = 260, k = 23, d = 2 }, { t = time() - 7800, map = "v", res = "loss", dur = 715, rp = 0, rep = 1092, honor = 228, k = 34, d = 0 } }
         ns.MatchesMode("rp"); ns.DrawWindow(); ns.Char().matches = all; return ns.window end },

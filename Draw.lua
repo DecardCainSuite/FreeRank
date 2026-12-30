@@ -12,6 +12,7 @@ local C = {
     low = { 0.337, 0.357, 0.400 }, muted = { 0.530, 0.549, 0.596 }, dim = { 0.663, 0.678, 0.718 }, steel = { 0.765, 0.784, 0.824 },
     ink = { 0.902, 0.910, 0.925 }, accent = { 0.850, 0.550, 0.353 },
     H = { 0.710, 0.337, 0.290 }, A = { 0.322, 0.498, 0.741 }, rare = { 0.247, 0.455, 0.678 }, epic = { 0.541, 0.345, 0.710 },
+    good = { 0.443, 0.745, 0.490 }, bad = { 0.835, 0.420, 0.380 }, gold = { 0.902, 0.765, 0.420 }, rep = { 0.480, 0.690, 0.900 },
 }
 ns.C = C
 ns.kit = UI:New({ name = "FreeRankWindow", title = "FreeRank", addon = ADDON, circle = MEDIA .. "circle", w = 1000, h = 620 })
@@ -21,6 +22,29 @@ function ns.Fill(parent, color, alpha, layer, sub)
     t:SetTexture(WHITE)
     t:SetVertexColor(color[1], color[2], color[3], alpha or 1)
     return t
+end
+-- Colours in a line of explanation: what it is about in white, then the figures by what they count.
+function ns.Ink(text, color) return ("|cff%02x%02x%02x%s|r"):format(color[1] * 255 + 0.5, color[2] * 255 + 0.5, color[3] * 255 + 0.5, text) end
+local WORDS = { points = C.accent, ["rank\1points"] = C.accent, Honor = C.gold, reputation = C.rep, kills = C.good, deaths = C.bad }
+function ns.Paint(text)
+    if text:find("|c", 1, true) then return text end
+    local cut = text:find("[,:%.] ") or text:find(" %(")
+    local lead, rest, tail = "", text, ""
+    if cut then lead, rest = text:sub(1, cut - 1), text:sub(cut) end
+    rest = rest:gsub("rank points", "rank\1points")          -- one word for the figures
+    local click = rest:find("[Cc]lick ")
+    if click then rest, tail = rest:sub(1, click - 1), rest:sub(click) end
+    rest = rest:gsub("(%+?%d[%d,%.:]*%%?)(%s?)([%a\1]*)", function(num, gap, word)
+        local stop = num:match("[,%.:]+$") or ""
+        num = num:sub(1, #num - #stop)
+        local color = stop == "" and WORDS[word]
+        if color then return ns.Ink(num .. gap .. word, color) end
+        return ns.Ink(num, C.ink) .. stop .. gap .. word
+    end)
+    for word, color in pairs({ won = C.good, lost = C.bad, ["left early"] = C.accent, unknown = C.muted }) do
+        rest = rest:gsub("%f[%a]" .. word .. "%f[%A]", function(w) return ns.Ink(w, color) end)
+    end
+    return (lead ~= "" and ns.Ink(lead, C.ink) or "") .. rest:gsub("\1", " ") .. (tail ~= "" and ns.Ink(tail, C.muted) or "")
 end
 function ns.Text(parent, size, color, justify)
     local fs = ns.kit:Text(parent, size, { color[1], color[2], color[3], 1 })

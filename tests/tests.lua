@@ -286,11 +286,11 @@ do
     INSTANCE = 9999; C_Map.GetBestMapForUnit = function() return 2524 end
     ns.Store().pace, ns.Store().flagPay = nil, nil
     Fire("PLAYER_ENTERING_WORLD"); Advance(3); eq(ns.CurrentMap(), "d", "Darkspear Islands")
-    local m = ns.BattleModel(); eq(m.score.held.H, 2, "bases of the Horde"); eq(m.score.held.A, 1, "of the Alliance"); eq(m.score.sure, false, "an estimate at first"); eq(m.score.flag, nil, "the flag is not known"); eq(m.score.who, "H", "who wins")
+    local m = ns.BattleModel(); eq(m.score.held.H, 2, "bases of the Horde"); eq(m.score.held.A, 1, "of the Alliance"); eq(m.score.sure, false, "an estimate at first"); eq(m.score.flag, 85, "the flag with two bases, as in Eye of the Storm"); eq(m.score.who, "H", "who wins")
     local function Steps(n) for _ = 1, n do A, H = A + 3, H + 5; Advance(5) end end
     Steps(8); m = ns.BattleModel(); near(m.score.pace.H, 1, 0.06, "measured while it runs"); ok(m.score.sure, "no longer an estimate"); near(m.score.ends, 2000 - H, 40, "the end follows")
     H = H + 80; Fire("CHAT_MSG_BG_SYSTEM_HORDE", "Bob captured the flag!"); Advance(5); m = ns.BattleModel()
-    eq(m.score.flag, 80, "the flag, measured with two bases"); near(m.score.pace.H, 1, 0.06, "the flag does not change the speed kept"); eq(ns.Store().flagPay.d[2][1], 80, "kept for the next ones")
+    eq(m.score.flag, 85, "seen once: the usual value stays"); eq(ns.FlagPay(2, { 87, 87 }), 85, "a step with the flag is no difference"); eq(ns.FlagPay(2, { 120, 85, 120 }), 120, "another value seen twice"); eq(ns.FlagPay(0), nil, "no base, no points"); near(m.score.pace.H, 1, 0.06, "the flag does not change the speed kept"); eq(ns.Store().flagPay.d[2][1], 80, "kept for the next ones")
     -- a flag as the first rise of a new measure must not pass for speed
     do local old = P[1][2]; P[1][2] = 147; Fire("AREA_POIS_UPDATED"); Advance(1); P[1][2] = old; Fire("AREA_POIS_UPDATED")
         H = H + 5; Advance(1); H = H + 80; Fire("CHAT_MSG_BG_SYSTEM_HORDE", "Bob captured the flag!"); Advance(5); Steps(8); near(ns.BattleModel().score.pace.H, 1, 0.06, "flag at the start of a measure"); end
@@ -305,7 +305,13 @@ do
     NoErrors("foresee")
     -- Honor of the session
     ns.Char().session = nil; HONOR = 5000; Fire("CURRENCY_DISPLAY_UPDATE"); HONOR = 5600; Fire("CURRENCY_DISPLAY_UPDATE"); HONOR = 100; Fire("CURRENCY_DISPLAY_UPDATE"); HONOR = 400; Fire("CURRENCY_DISPLAY_UPDATE")
-    local got, hour = ns.SessionHonor(); eq(got, 900, "Honor of the session, a purchase aside"); eq(hour, nil, "too short for an hourly figure"); Advance(1800); near(select(2, ns.SessionHonor()), 1800, 5, "an hour"); NoErrors("session")
+    local got, hour = ns.SessionHonor(); eq(got, 900, "Honor of the session, a purchase aside"); eq(hour, nil, "no battleground yet: no hourly figure")
+    do local was, t = ns.Char().matches, ns.Char().session.start + 10
+        ns.Char().matches = { { t = t - 9000, map = "a", res = "win", dur = 600, honor = 9000 }, { t = t, map = "a", res = "win", dur = 600, spent = 720, rp = 100, honor = 500, rep = 60 }, { t = t + 900, map = "a", res = "loss", dur = 1080, rp = 50, honor = 250, rep = 900, quest = true } }
+        Advance(7200); local _, r = ns.SessionHonor(); eq(r.sec, 1800, "the time in battlegrounds, gates included, not the time in town"); eq(r.rp, 300, "rank points an hour"); eq(r.honor, 1500, "Honor an hour"); eq(r.rep, 300, "reputation an hour, the quest aside")
+        eq(ns.MapStats(ns.Char().matches, "honor").a.rate, 9750 / 2400 * 3600, "by battleground too")
+        for _, k in ipairs({ "honor", "rep", "rp" }) do if not ns.WindowShown() then ns.Toggle("matches") end; ns.MatchesMode(k) end; ns.Char().matches = was end
+    eq(ns.Paint("Rank 8, Blood Guard: 5,000 points. Click it"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "Rank 8, Blood Guard: 5,000 points. Click it", "colours change no letter"); ok(ns.Paint("X, 1,008 Honor, won"):find("|cffe6c36b1,008 Honor|r", 1, true), "Honor in gold"); ok(ns.Paint("X, +150 rank points, won"):find("+150 rank points|r", 1, true), "rank points in one colour"); NoErrors("session")
 end
 -- profiles made before 0.2.0: sharing comes on once, and stays off for someone who had turned it off after using it
 do

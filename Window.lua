@@ -2,7 +2,7 @@
 
 local ADDON, ns = ...
 local C = ns.C
-local W, H, HEAD, FOOT = 1000, 620, 46, 32
+local W, H, HEAD, FOOT = 1000, 628, 46, 40
 local frame, pages, order, tabs, now = nil, {}, {}, {}, {}
 local current, foot, note, hinted = "plan", nil, nil, nil
 
@@ -11,15 +11,25 @@ function ns.AddPage(key, label, page) page.label = label; pages[key] = page; ord
 
 -- the bottom line: ns.Foot(text, right) says what the page has to say, ns.Hint(text) covers it while the mouse is on something
 local said = ""
+-- large, and one size smaller at a time when a line is too long; an explanation takes the whole width
+local function Say()
+    if not foot then return end
+    note:SetShown(not hinted)
+    foot:SetText(hinted and ns.Paint(hinted) or said)
+    local room = W - 38 - (hinted and 0 or note:GetStringWidth() > 0 and note:GetStringWidth() + 20 or 0)
+    foot:SetWidth(0)
+    for size = 17, 13, -1 do
+        LibStub("LibFreeUI-1.0").SetFont(foot, size)
+        if foot:GetStringWidth() <= room then break end
+    end
+    foot:SetWidth(room)
+end
 function ns.Foot(text, right)
     said = text or ""
-    if not hinted then foot:SetText(said) end
-    note:SetText(right or "")
+    note:SetText(right and right ~= "" and ns.Paint(right) or "")
+    Say()
 end
-function ns.Hint(text)
-    hinted = text
-    if foot then foot:SetText(text or said) end
-end
+function ns.Hint(text) hinted = text; Say() end
 
 local function Select(key)
     current = key
@@ -94,9 +104,8 @@ local function Build()
     bottom:SetPoint("BOTTOMLEFT", 1, 1); bottom:SetPoint("BOTTOMRIGHT", -1, 1); bottom:SetHeight(FOOT)
     ns.Fill(bottom, C.panel):SetAllPoints()
     local rule2 = ns.Fill(bottom, C.line, 1, "BORDER"); rule2:SetPoint("TOPLEFT"); rule2:SetPoint("TOPRIGHT"); rule2:SetHeight(1)
-    foot = ns.Text(bottom, 13, C.muted); foot:SetPoint("LEFT", 18, 0)
-    note = ns.Text(bottom, 13, C.muted, "RIGHT"); note:SetPoint("RIGHT", -18, 0)
-    foot:SetPoint("RIGHT", note, "LEFT", -20, 0)
+    foot = ns.Text(bottom, 17, C.dim); foot:SetPoint("LEFT", 18, 0)
+    note = ns.Text(bottom, 15, C.dim, "RIGHT"); note:SetPoint("RIGHT", -18, 0)
 
     local empty = CreateFrame("Frame", nil, frame)
     empty:SetPoint("TOPLEFT", 1, -HEAD - 1); empty:SetPoint("BOTTOMRIGHT", -1, FOOT + 1)
@@ -106,7 +115,7 @@ local function Build()
     -- the time left moves on its own
     local wait = 0
     frame:SetScript("OnUpdate", function(_, dt) wait = wait + dt; if wait > 30 then wait = 0; ns.Changed() end end)
-    frame:SetScript("OnHide", function() hinted = nil end)
+    frame:SetScript("OnHide", function() hinted = nil; Say() end)
 end
 
 function ns.DrawWindow()
