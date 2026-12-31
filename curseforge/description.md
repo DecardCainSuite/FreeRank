@@ -27,61 +27,87 @@ The pictures are drawn outside the game by running the addon's own code, with th
 
 # FreeRank
 
-FreeRank answers one question: **how many battlegrounds are left until rank 14**, or until any rank you aim for. It reads your rank, the weekly cap and the Call to Arms in the game, learns from the battlegrounds you play, and draws the way there.
+How many battlegrounds until rank 14? FreeRank does the maths, with the weekly cap, the Call to Arms and your own win rate.
 
-## Plan
+![143 battlegrounds left, arriving on 7 January](https://raw.githubusercontent.com/DecardCainSuite/FreeRank/main/curseforge/page/plan.webp)
 
-- Battlegrounds left to any rank: at your share of wins, all won and all lost. Drag the slider to try another share.
-- The **weekly cap** and the **Call to Arms** of each week are part of the plan.
-- Set your battlegrounds a day, or drag the end of the line to a date: the other one follows.
-- **Weekly quests** are shown with their points. Click one to count it in the plan.
+Pick another rank, change how many you play a day, or drag the end of the line to a date.
 
-## In the battleground
+## During the battle
 
-- Captures with the time left, and the last moment to take a point back: Arathi Basin, Alterac Valley, Darkspear Islands.
-- Score, with who wins and when, from the bases held and the captures that are running. In Darkspear Islands, also what a flag gives with your number of bases.
-- The next **resurrection wave** of your graveyard, and a Release button when you die.
-- Flag return, and **quick calls**: buttons that speak in the battleground chat. You can change their text.
-- **Shift-click a timer** to say it in the battleground chat: end of the match, capture, flag, resurrection. Out of combat only, the game blocks it during a fight.
+![The window during a real match in Darkspear Islands](https://raw.githubusercontent.com/DecardCainSuite/FreeRank/main/curseforge/page/live.webp)
 
-## Matches
+Who is going to win and when, how long until each base is captured, when the flag comes back, and the next resurrection wave. For a base you are losing, it also tells you how long you have to take it back.
 
-- Each battleground is written down with the rank points, Honor, marks and reputation it really gave.
-- Points an hour by battleground, your best hours, reputation of each battleground with the ones left to the next standing and to Exalted, export.
+The buttons on top send a quick call to your team: incoming, help, flag up.
+
+## Shift-click to tell your team
+
+Every timer in the window can be said in the battleground chat. Hover it to read the message first, then Shift-click.
+
+![Shift-clicking the Gold Mine timer sends it to the battleground chat](https://raw.githubusercontent.com/DecardCainSuite/FreeRank/main/curseforge/page/say.gif)
+
+It works on:
+
+- the score: `Horde wins in about 8:49, around 2,000 to 1,580, if nothing changes`
+- a base: `Gold Mine: ours in 0:51, hold it`
+- the flag and the next resurrection
+
+You don't have to type while someone is running at you, and nobody has to ask "how long?". You can't flood the chat either: the same timer waits 10 seconds before it can be sent again. The game doesn't allow it while you are in combat.
+
+## Alterac Valley
+
+![Towers and graveyards in Alterac Valley](https://raw.githubusercontent.com/DecardCainSuite/FreeRank/main/curseforge/page/alterac.webp)
+
+Every tower and graveyard with its own timer.
+
+## Afterwards
+
+What each battleground really gave you, which one pays best per hour, and at what time of day.
+
+![Match history](https://raw.githubusercontent.com/DecardCainSuite/FreeRank/main/curseforge/page/matches.webp)
 
 ## Gear
 
-- The PvP items of your class by slot, with one set per specialization.
-- Click what you want: the Honor and marks still missing, and about how many battlegrounds they take.
-- Hover an item to compare it with what you wear.
+Click the pieces you want to see how much Honor and how many marks are missing.
 
-## World and ladder
+![PvP gear by slot](https://raw.githubusercontent.com/DecardCainSuite/FreeRank/main/curseforge/page/gear.webp)
 
-- Kills and deaths out of battlegrounds: by zone, by class and by player. Each fight keeps the level, race and class of the other player and how many you were on each side, as far as they were seen.
-- An alert when you meet a player who killed you. Another one for any enemy player who comes near, off by default.
-- Your characters on one ladder, with the players of your guild and group who use FreeRank. **Your rank points are shared with them by default**: turn it off in the options, World and sharing.
+## Out in the world
 
-The game's own PvP page also shows your **honorable kills**, lifetime and today, under your rank points.
+It counts your kills and deaths in the open world too, and warns you when you meet somebody who killed you before.
 
-A compact bar, a summary after each battleground and alerts for a new rank, the weekly cap and Honor almost full complete it. Each part can be turned off.
+![Kills and deaths in the open world](https://raw.githubusercontent.com/DecardCainSuite/FreeRank/main/curseforge/page/world.webp)
 
-## Commands
+**About sharing:** your rank points, class and faction are sent to guild and group members who also use FreeRank, so you can compare. This is on by default. You can turn it off in Options, World and sharing.
 
-- `/frk` opens the window, `/frk options` the settings
-- `/frk test` shows the battleground window with sample data, Arathi Basin then Darkspear Islands, to place it
-- `/frk diag` prints what the game answers, to join to a bug report
+`/frk` opens the window. `/frk test` shows the battleground window with sample data.
 
-## Free Hub
+## What's new
 
-FreeRank works on its own. With **Free Hub** installed, its options and profiles open inside the hub next to the other Free addons.
+**0.3.0**
 
-## Good to know
+- Shift-click a timer to say it in the battleground chat
 
-- Built for WoW Forever. This is the first public version: reports are welcome in the comments.
-- Until enough of your matches are measured, the plan uses the usual points of a win and a loss.
-- A capture that was already running when you came in shows `<2:55`: it ends then or sooner.
-- The resurrection wave of a graveyard is known after your first death there, then estimated.
-- Flag timers and the Warsong Gulch score are read in the game's English messages.
-- The tenth weekly quest is not published yet: it shows `?`.
-- Nothing is done for you: releasing and calling start with your click.
-- Your data stays on your computer, except your rank points, class and side: they are sent to your guild and group while sharing is on (the default), never in a battleground.
+**0.2.1**
+
+- Your honorable kills, lifetime and today, on the game's PvP page
+
+**0.2.0**
+
+- Time left in Arathi Basin and Darkspear Islands, from the bases each side holds
+- Your record against each class in the open world
+- Points, Honor and reputation per hour, waiting at the gates included
+
+---
+
+Found a bug, or something missing? Tell me in the comments or on [GitHub](https://github.com/DecardCainSuite/FreeRank/issues).
+
+Most windows on this page are drawn from the addon's own code, with sample data.
+
+
+## Support my work
+
+I make these addons on my own and they are free. If they are useful to you and you want to help, thank you!
+
+[![Ko-fi](https://raw.githubusercontent.com/DecardCainSuite/FreeHub/main/curseforge/page/kofi.png)](https://ko-fi.com/decardcain)[![PayPal](https://raw.githubusercontent.com/DecardCainSuite/FreeHub/main/curseforge/page/paypal.png)](https://paypal.me/flocautank)
