@@ -40,6 +40,7 @@ FreeRank answers one question: **how many battlegrounds are left until rank 14**
 - Score, with who wins and when, from the bases held and the captures that are running. In Darkspear Islands, also what a flag gives with your number of bases.
 - The next **resurrection wave** of your graveyard, and a Release button when you die.
 - Flag return, and **quick calls**: buttons that speak in the battleground chat. You can change their text.
+- **Shift-click a timer** to say it in the battleground chat: end of the match, capture, flag, resurrection. Out of combat only, the game blocks it during a fight.
 
 ## Matches
 

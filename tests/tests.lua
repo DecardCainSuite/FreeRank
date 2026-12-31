@@ -89,6 +89,54 @@ INSTANCE = 489; Fire("PLAYER_ENTERING_WORLD"); Advance(3)
 Fire("CHAT_MSG_BG_SYSTEM_HORDE", "Bob captured the Alliance flag!"); m = ns.BattleModel(); eq(m.rows[1] and m.rows[1].kind, "flag", "flag timer"); eq(m.score.h, 1, "flags counted")
 INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(20); eq(ns.Char().matches[2].res, "left", "left early")
 
+-- ------------------------------------------------ Shift-click on a timer
+do
+    local tower, base = 9, 17
+    eq(ns.SayEnd({ ends = 150, who = "H", fa = 1563.4, fh = 2000 }), "Horde wins in about 2:30, around 2,000 to 1,560, if nothing changes", "the end")
+    eq(ns.SayEnd({ ends = 150, who = "A" }), "Alliance wins in about 2:30, if nothing changes", "the end without final scores")
+    eq(ns.SayEnd({ a = 1, h = 2 }), nil, "no estimate, nothing to say")
+    local function cap(o) o.kind, o.name = "capture", "Gold Mine"; return ns.SayRow(o) end
+    eq(cap({ texture = base, left = 40 }), "Gold Mine: ours in 0:40, hold it", "ours")
+    eq(cap({ texture = tower, left = 40 }), "Gold Mine: burns in 0:40, hold it", "a tower")
+    eq(cap({ texture = base, left = 23, theirs = true }), "Gold Mine: lost in 0:23, 0:13 left to recap", "theirs")
+    eq(cap({ texture = base, left = 8, theirs = true }), "Gold Mine: lost in 0:08, too late to recap", "theirs, late")
+    eq(cap({ texture = tower, left = 177, theirs = true, unsure = true }), "Gold Mine: burns in 2:57 or sooner, recap now", "latest end only")
+    eq(cap({ texture = tower, left = 177, unsure = true }), "Gold Mine: burns in 2:57 or sooner, hold it", "latest end only, ours")
+    eq(ns.SayRow({ kind = "flag", name = "Flag returns", left = 11, early = 5 }), "Flag returns in 0:06 to 0:11", "flag")
+    eq(ns.SayRow({ kind = "flag", name = "Flag returns", left = 4, early = 5 }), "Flag returns any moment, 0:04 at most", "flag, any moment")
+    eq(ns.SayRow({ kind = "flag", name = "Flags return", left = 8, early = 0 }), "Flags return in about 0:08", "flags")
+    eq(ns.SayRow({ kind = "wave", name = "Farm", left = 12 }), "Next resurrection (Farm) in about 0:12", "wave"); eq(ns.SayRow({ kind = "wave", name = "Farm" }), nil, "wave not known")
+
+    ns.demo = nil; COMBAT = false; ns.BattleDemo("a"); Advance(0.3); Settle()
+    local say, sent = FreeRankSay, {}
+    local function Zones() return FindAll(FreeRankBattle, function(o) return o.key and o.text and o ~= say and o:IsShown() end) end
+    local function Click()          -- as the game does: before, the action out of combat only, after
+        say:GetScript("PreClick")(say, "LeftButton")
+        local text = say:GetAttribute("macrotext"); if text and not COMBAT then sent[#sent + 1] = text end
+        say:GetScript("PostClick")(say, "LeftButton")
+    end
+    local function On(z) MOUSE, MOUSE_FOCUS = z, FreeRankBattle; Advance(0.2) end
+    local z = Zones(); eq(#z, 4, "end, two captures, wave")
+    ok(not say:IsShown(), "nothing over the window at rest")
+    On(z[2]); ok(not say:IsShown(), "nor without Shift"); ok(GameTooltip:IsOwned(z[2]) and GameTooltip:IsShown(), "the tooltip")
+    SHIFT = true; Advance(0.1); ok(say:IsShown(), "with Shift"); MOUSE_FOCUS = say; Advance(0.2); ok(say:IsShown(), "and it stays under the mouse")
+    Click(); eq(#sent, 1, "one message"); eq(sent[1], "/s " .. z[2].text, "the text shown, out loud in the sample"); eq(say:GetAttribute("macrotext"), nil, "and nothing left in the button")
+    MOUSE_FOCUS = FreeRankBattle; Advance(0.2); ok(not say:IsShown(), "said: waits"); Click(); eq(#sent, 1, "not twice")
+    On(z[1]); ok(not say:IsShown(), "another one waits a little too"); Advance(3); ok(say:IsShown(), "then can be said"); Click(); eq(#sent, 2, "the end is said"); ok(sent[2] and sent[2]:find("wins in about", 1, true), "its text")
+    Advance(4); On(z[2]); ok(not say:IsShown(), "the first one still waits"); Advance(6); ok(say:IsShown(), "ten seconds later")
+    COMBAT = true; Click(); eq(#sent, 2, "in combat: nothing goes out"); Advance(0.2); ok(not say:IsShown(), "in combat: no button"); COMBAT = false; Advance(0.2); ok(say:IsShown(), "back after the fight, not marked as said")
+    ns.P().say = false; Advance(0.2); ok(not say:IsShown() and not GameTooltip:IsShown(), "turned off"); ns.P().say = true; Advance(0.2)
+    SHIFT = false; Click(); eq(#sent, 2, "Shift let go: nothing"); Advance(0.1); ok(not say:IsShown(), "and the button leaves")
+    ns.demo = nil; ns.BattleChanged(); ok(not GameTooltip:IsShown(), "the tooltip leaves with the window"); MOUSE, MOUSE_FOCUS = nil, nil
+
+    INSTANCE = 529; Fire("PLAYER_ENTERING_WORLD"); Advance(3); POIS[2][2] = 24; Fire("AREA_POIS_UPDATED"); Advance(11)
+    SHIFT = true; local real; for _, o in ipairs(Zones()) do if o.key:find("capture", 1, true) then real = o end end
+    ok(real ~= nil, "a capture in a battleground")
+    if real then On(real); Click(); ok(sent[3] and sent[3]:find("^/i Lumber Mill: "), "goes to the battleground chat: " .. tostring(sent[3])) end
+    SHIFT, MOUSE, MOUSE_FOCUS = false, nil, nil; INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(20)
+    NoErrors("say")
+end
+
 -- ------------------------------------------------ hidden values: nothing breaks, nothing is invented
 local SECRET = setmetatable({}, { __eq = function() error("compared a secret") end, __lt = function() error("compared a secret") end, __concat = function() error("joined a secret") end, __add = function() error("added a secret") end })
 issecretvalue = function(v) return rawequal(v, SECRET) end

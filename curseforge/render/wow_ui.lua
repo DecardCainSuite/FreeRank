@@ -197,7 +197,8 @@ function M:SetEnabled(v) self._enabled = v and true or false end
 function M:Enable() self._enabled = true end
 function M:Disable() self._enabled = false end
 function M:IsEnabled() return self._enabled ~= false end
-function M:IsMouseOver() return false end
+function M:IsMouseOver() return MOUSE == self end
+function M:IsMouseMotionFocus() return MOUSE_FOCUS == self end
 function M:StartMoving() end
 function M:StopMovingOrSizing() end
 function M:IsForbidden() return false end

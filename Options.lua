@@ -63,6 +63,7 @@ local function Build()
             function(v) v = tostring(v or ""); ns.P().callText[key] = v ~= "" and v ~= ns.CALLS[key] and v or nil; ns.Changed() end)
     end
     b:Hint("Up to six, separated by commas. Inc, Help and Safe add the place where you were when the fight started.", true)
+    switch(b, "Shift-click a timer to say it in the battleground chat", "say")
 
     hub:ProfilesPage(pages.profiles, { mgr = function() return ns.profiles end, title = "FreeRank", switched = function() ns.Changed(); ns.BattleChanged() end })
     hub:Refresh()

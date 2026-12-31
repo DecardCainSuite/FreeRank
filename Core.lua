@@ -63,7 +63,7 @@ end)
 local DEFAULTS = {
     target = 14, perDay = 12, queue = "cta",
     bar = true, card = true, recap = true, alerts = true, ctaAlert = true, pvpButton = true,
-    battle = true, score = true, captures = true, wave = true, release = true, flags = true, calls = true,
+    battle = true, score = true, captures = true, wave = true, release = true, flags = true, calls = true, say = true,
     world = true, enemies = false, enemySound = false, grudge = true, guild = true, group = true, battleIcon = true,
     locked = false, scale = 1, compare = true,
 }

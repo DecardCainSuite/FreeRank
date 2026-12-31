@@ -34,6 +34,7 @@ MatchesPage.lua
 GearPage.lua
 SocialPages.lua
 Overlay.lua
+Say.lua
 BattleFrame.lua
 Options.lua
 Minimap.lua

@@ -11,8 +11,9 @@ WOW_PROJECT_ID, WOW_PROJECT_MAINLINE, WOW_PROJECT_CLASSIC = 2, 1, 2
 function GetLocale() return "enUS" end
 function GetBuildInfo() return "1.60.1", "1", "", 16001 end
 function InCombatLockdown() return COMBAT or false end
-function IsShiftKeyDown() return false end
-IsControlKeyDown, IsAltKeyDown = IsShiftKeyDown, IsShiftKeyDown
+function IsShiftKeyDown() return SHIFT or false end
+function IsControlKeyDown() return false end
+IsAltKeyDown = IsControlKeyDown
 function UnitName(u) return u == "player" and "Decard" or nil end
 UnitFullName = UnitName
 function GetRealmName() return "Forever" end

@@ -254,7 +254,7 @@ local function Foresee(s, now)
         return min(s.top, score + min(ns.StepOf(b.map, rate), now - last) * rate)
     end
     local a, h = Now("A", s.a, s.ta), Now("H", s.h, s.th)
-    out.ends, out.who = ns.Project(a, h, s.top, held.A, held.H, takes, pace)
+    out.ends, out.who, out.fa, out.fh = ns.Project(a, h, s.top, held.A, held.H, takes, pace)
     out.sure, out.rough = sure, rough
     if b.map == "d" then out.flag = ns.FlagPay(held[b.side], Learned("flagPay")[held[b.side]]) end
     return out
@@ -380,7 +380,7 @@ function ns.BattleModel()
             if t then t = math.max(0, t - (now - (s.at or now))) end
             out.score = { a = s.a, h = s.h, top = s.top, ends = t, who = who, sure = false }
             local f = Foresee(s, now)
-            if f then for _, k in ipairs({ "ends", "who", "sure", "rough", "held", "pace", "flag" }) do out.score[k] = f[k] end end
+            if f then for _, k in ipairs({ "ends", "who", "sure", "rough", "held", "pace", "flag", "fa", "fh" }) do out.score[k] = f[k] end end
         elseif b.map == "w" and b.fresh then out.score = { a = b.taken.A, h = b.taken.H, top = 3 } end
     end
     if p.captures then
@@ -438,10 +438,10 @@ function ns.BattleDemo(key, life)
         local takes = key == "d" and { { at = 75, side = me } } or { { at = 58, side = foe }, { at = 75, side = me } }
         local nm, nt = 2, 1
         local function pace(_, n) return (ns.PaceOf(key, n)) end
-        local ends, who = ns.Project(me == "A" and mine or theirs, me == "H" and mine or theirs, 2000, me == "A" and nm or nt, me == "H" and nm or nt, takes, pace)
+        local ends, who, fa, fh = ns.Project(me == "A" and mine or theirs, me == "H" and mine or theirs, 2000, me == "A" and nm or nt, me == "H" and nm or nt, takes, pace)
         local sample = {
             map = key, side = me, dead = life == "dead", ghost = life == "ghost", rows = {},
-            score = { a = me == "A" and 1120 or 980, h = me == "H" and 1120 or 980, top = 2000, ends = ends - e, who = who, sure = true,
+            score = { a = me == "A" and 1120 or 980, h = me == "H" and 1120 or 980, top = 2000, ends = ends - e, who = who, fa = fa, fh = fh, sure = true,
                 held = { [me] = nm, [foe] = nt }, pace = { [me] = pace(me, nm), [foe] = pace(foe, nt) }, flag = key == "d" and ns.FlagPay(nm) or nil },
             points = {
                 { label = "Stables", kind = "base", texture = icon(36, foe) },
