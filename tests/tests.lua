@@ -477,7 +477,15 @@ do
     local was = issecretvalue; issecretvalue = function() return true end; Advance(2); issecretvalue = was; ok(not s:IsShown(), "secret answers: nothing shown")
     ns.P().bar = false; ns.Changed(); Advance(1); ok(s:IsShown() and not FreeRankBar:IsShown(), "without the bar"); ns.P().bar = true
     ns.P().queueBar = false; ns.Changed(); Advance(1); ok(not s:IsShown(), "turned off"); ns.P().queueBar = true
-    QUEUES, PARTY = nil, nil; Advance(1); local before = #toasts; ns.QueueDemo(); Advance(3); ok(s:IsShown(), "sample"); Advance(10); eq(toasts[before + 1], "Arathi Basin: queue paused / Rawg is offline", "sample alert"); Advance(20); ok(not s:IsShown(), "sample over"); eq(#toasts, before + 2, "paused and resumed"); eq(#ns.Store().pauses, 2, "a sample is not kept")
+    -- the time left to enter, under the game's window
+    do local w = CreateFrame("Frame", nil, UIParent); w:SetSize(306, 210); w:SetPoint("TOP", 0, -135); w:Hide(); PVPReadyDialog = w
+        QUEUES = { { "confirm", "Warsong Gulch", 84 }, { "confirm", "Arathi Basin", 30 } }; w.activeIndex = 2; Fire("UPDATE_BATTLEFIELD_STATUS", 1); w:Show(); Advance(0.1)
+        local f = FreeRankInvite; ok(f and f:IsShown(), "under the window, without waiting"); eq(f.time:GetText(), "0:30", "of the invitation of the window")
+        for i = 29, 5, -1 do QUEUES[1][3], QUEUES[2][3] = i + 54, i; Advance(1) end; near(f.ends - GetTime(), 5, 1.3, "follows the game"); eq(f.total, 30, "the bar starts full"); ok(f.fill:GetWidth() < 80, "and empties")
+        QUEUES[2] = nil; w.activeIndex = 1; Advance(1); near(f.ends - GetTime(), 59, 1.3, "the other invitation"); w:Hide(); Advance(0.2); ok(not f:IsShown(), "closed with the window"); ok(s:IsShown() and s.rows[1].right:GetText():find("^Ready"), "still in the strip")
+        INSTANCE = 529; Fire("PLAYER_ENTERING_WORLD"); Advance(2); ok(s:IsShown(), "in a battleground too"); QUEUES = { { "active", "Arathi Basin", 0 }, { "queued", "Warsong Gulch", 50 } }; Advance(1); ok(not s:IsShown(), "but not a queue"); INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(12)
+        w:Show(); ns.P().inviteTimer = false; QUEUES = { { "confirm", "Warsong Gulch", 84 } }; Advance(1); ok(not f:IsShown(), "turned off"); ns.P().inviteTimer = true; QUEUES = nil; Advance(1); ok(not f:IsShown(), "no invitation"); PVPReadyDialog = nil; w:Hide() end
+    QUEUES, PARTY = nil, nil; Advance(1); local before = #toasts; ns.QueueDemo(); Advance(3); ok(s:IsShown(), "sample"); Advance(10); eq(toasts[before + 1], "Arathi Basin: queue paused / Rawg is offline", "sample alert"); Advance(12); ok(FreeRankInvite:IsShown(), "sample invitation"); Advance(25); ok(not s:IsShown() and not FreeRankInvite:IsShown(), "sample over"); eq(#toasts, before + 2, "paused and resumed"); eq(#ns.Store().pauses, 2, "a sample is not kept")
     GetNumGroupMembers, UnitExists = mates[1], mates[2]; ns.Toast, PlaySound, FlashClientIcon = toast, sound, nil; NoErrors("queue")
 end
 -- profiles made before 0.2.0: sharing comes on once, and stays off for someone who had turned it off after using it

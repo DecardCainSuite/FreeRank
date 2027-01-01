@@ -32,7 +32,7 @@ function ns.QueueRows()
             local wait = ns.Call(GetBattlefieldEstimatedWaitTime, i) or 0
             rows[#rows + 1] = { name = name, state = paused and "paused" or "queued", waited = (ns.Call(GetBattlefieldTimeWaited, i) or 0) / 1000, wait = wait > 0 and wait / 1000 or nil }
         elseif status == "confirm" then
-            rows[#rows + 1] = { name = name, state = "ready", left = ns.Call(GetBattlefieldPortExpiration, i) }
+            rows[#rows + 1] = { name = name, state = "ready", left = ns.Call(GetBattlefieldPortExpiration, i), index = i }
         elseif status == "active" or status == "locked" then
             rows[#rows + 1] = { name = name, state = status }
         end
@@ -179,14 +179,14 @@ local function Build()
     strip:SetScript("OnEnter", Tip)
     strip:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
-local function Draw(rows)
+local function Draw(rows, quiet)
     if not rows[1] or not ns.P().queueBar then if strip then strip:Hide() end return end
     if not strip then Build() end
     local bar = ns.BarFrame()
     local width, paused, urgent = bar:GetWidth(), false, false
     strip.list = rows
     -- the group is in the game's own group finder at the same time: its line in the eye
-    local listed = not demo and ns.Call(C_LFGList and C_LFGList.HasActiveEntryInfo)
+    local listed = not demo and not quiet and ns.Call(C_LFGList and C_LFGList.HasActiveEntryInfo)
     local shown = #rows + (listed and 1 or 0)
     for i = 1, shown do
         local q, r = rows[i], Row(i)
@@ -229,30 +229,83 @@ local function Draw(rows)
     else strip:SetPoint("TOP", bar, "BOTTOM", 0, -2) end
     strip:Show()
 end
+
+-- ------------------------------------------------------------ time left to enter, under the game's invitation window
+-- The game gives the seconds left (GetBattlefieldPortExpiration) but shows them nowhere. Its window is only read, never
+-- changed: closed by hand, the time left stays in the strip, in a battleground too.
+local invite
+local HURRY, LAST = 20, 10
+local function BuildInvite()
+    invite = CreateFrame("Frame", "FreeRankInvite", UIParent)
+    invite:SetSize(306, 44)
+    invite:SetFrameStrata("DIALOG")
+    ns.Fill(invite, C.bg, 0.94):SetAllPoints()
+    ns.Border(invite, C.line)
+    invite.label = ns.Text(invite, 14, C.dim); invite.label:SetPoint("LEFT", 14, 5); invite.label:SetText("Time left to enter")
+    invite.time = ns.Text(invite, 20, C.ink, "RIGHT"); invite.time:SetPoint("RIGHT", -14, 5)
+    invite.back = ns.Fill(invite, C.control, 1, "ARTWORK"); invite.back:SetPoint("BOTTOMLEFT", 1, 1); invite.back:SetPoint("BOTTOMRIGHT", -1, 1); invite.back:SetHeight(4)
+    invite.fill = ns.Fill(invite, C.steel, 1, "ARTWORK", 1); invite.fill:SetPoint("BOTTOMLEFT", 1, 1); invite.fill:SetHeight(4)
+    invite:SetScript("OnUpdate", function(self)
+        local left = self.ends - GetTime()
+        local window = _G.PVPReadyDialog
+        if left <= 0 or not (self.sample or window and window:IsShown()) then self:Hide() return end
+        local color = left <= LAST and C.bad or left <= HURRY and C.accent or C.steel
+        self.time:SetText(ns.Clock(left)); self.time:SetTextColor(unpack(left <= HURRY and color or C.ink))
+        self.fill:SetVertexColor(color[1], color[2], color[3], 1)
+        self.fill:SetWidth(math.max(1, (self:GetWidth() - 2) * ns.Clamp(left / self.total, 0, 1)))
+    end)
+end
+local function DrawInvite(rows)
+    local window = _G.PVPReadyDialog
+    local open = window and window:IsShown()
+    local row
+    for _, r in ipairs(rows) do
+        if r.state == "ready" and (r.left or 0) > 0 and (not row or (open and r.index == ns.Field(window, "activeIndex"))) then row = r end
+    end
+    if not row or not ns.P().inviteTimer or not (open or demo) then if invite then invite:Hide() end return end
+    if not invite then BuildInvite() end
+    local ends = GetTime() + row.left
+    -- whole seconds from the game: kept smooth, set right when it is off by more than that; another invitation starts over
+    if not invite:IsShown() or invite.name ~= row.name or ends > invite.ends + 3 then invite.ends = ends
+    elseif math.abs(ends - invite.ends) > 1.2 then invite.ends = ends end
+    if invite.name ~= row.name or not invite.total or row.left > invite.total or ends > (invite.last or 0) + 3 then invite.total = row.left end
+    invite.name, invite.last, invite.sample = row.name, ends, demo ~= nil and not open
+    invite:ClearAllPoints()
+    if open then invite:SetPoint("TOP", window, "BOTTOM", 0, -2) else invite:SetPoint("TOP", UIParent, "TOP", 0, -300) end
+    invite:Show()
+end
+
 local function Update()
     if not ns.ready then return end
     if InMatch() then
         pauses, quietUntil = {}, GetTime() + ARRIVAL
-        if strip then strip:Hide() end
+        -- in a battleground only an invitation to another one is shown
+        local ready = {}
+        for _, r in ipairs(ns.QueueRows()) do if r.state == "ready" then ready[#ready + 1] = r end end
+        Draw(ready, true)
+        DrawInvite(ready)
         return
     end
     if demo and GetTime() >= demo.ends then demo = nil end
     local rows = ns.QueueRows()
     Track(rows)
     Draw(rows)
+    DrawInvite(rows)
 end
 ns.UpdateQueue = Update
 ns.On("PLAYER_ENTERING_WORLD", function() quietUntil = GetTime() + ARRIVAL end)
 for _, e in ipairs({ "UPDATE_BATTLEFIELD_STATUS", "LFG_ROLE_CHECK_UPDATE", "LFG_READY_CHECK_UPDATE", "UNIT_CONNECTION" }) do ns.On(e, Update) end
+ns.On("UPDATE_BATTLEFIELD_STATUS", function() C_Timer.After(0, function() ns.Safe("queue", Update) end) end)        -- once the game has opened its window
 ns.OnChange(Update)
 C_Timer.NewTicker(1, function() ns.Safe("queue", Update) end)
 
--- ------------------------------------------------------------ /frk queue: a sample, paused after a few seconds, then resumed
+-- ------------------------------------------------------------ /frk queue: a sample, paused after a few seconds, resumed, then ready to enter
 function ns.QueueDemo()
     local start = GetTime()
     quietUntil = 0
-    demo = { ends = start + 24, reasons = { { who = "Rawg", what = "offline" } }, rows = function()
+    demo = { ends = start + 47, reasons = { { who = "Rawg", what = "offline" } }, rows = function()
         local t = GetTime() - start
+        if t >= 22 then return { { name = ns.MAPS.a.name, key = "a", state = "ready", left = 47 - t } } end
         return { { name = ns.MAPS.a.name, key = "a", state = t >= 5 and t < 18 and "paused" or "queued", waited = 377 + t, wait = 2700 } }
     end }
     Update()
