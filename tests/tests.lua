@@ -446,6 +446,40 @@ do
         for _, k in ipairs({ "honor", "rep", "rp" }) do if not ns.WindowShown() then ns.Toggle("matches") end; ns.MatchesMode(k) end; ns.Char().matches = was end
     eq(ns.Paint("Rank 8, Blood Guard: 5,000 points. Click it"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "Rank 8, Blood Guard: 5,000 points. Click it", "colours change no letter"); ok(ns.Paint("X, 1,008 Honor, won"):find("|cffe6c36b1,008 Honor|r", 1, true), "Honor in gold"); ok(ns.Paint("X, +150 rank points, won"):find("+150 rank points|r", 1, true), "rank points in one colour"); NoErrors("session")
 end
+-- the battleground queue under the bar
+do
+    local mates = { GetNumGroupMembers, UnitExists }
+    GetNumGroupMembers = function() return PARTY and #PARTY + 1 or 0 end; UnitExists = function(u) return PARTY ~= nil and PARTY[tonumber(u:match("^party(%d)") or 0)] ~= nil end
+    local toasts, sounds, flashes, toast, sound = {}, 0, 0, ns.Toast, PlaySound
+    ns.Toast = function(_, title, text) toasts[#toasts + 1] = title .. " / " .. text end
+    PlaySound = function() sounds = sounds + 1 end; FlashClientIcon = function() flashes = flashes + 1 end
+    INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(12)
+    ok(not (FreeRankQueue and FreeRankQueue:IsShown()), "no queue: nothing shown")
+    QUEUES = { { "queued", "Arathi Basin", 377, 2700 } }; Fire("UPDATE_BATTLEFIELD_STATUS", 1)
+    local s = FreeRankQueue; ok(s:IsShown(), "queued: shown"); eq(s.rows[1].time:GetText(), "6:17", "time in queue"); eq(s.rows[1].right:GetText(), "avg 45m", "average"); ok(not s.mark:IsShown() and not s.why:IsShown(), "nothing orange")
+    PARTY = { { "Rawg Ironfoot", true }, { "Ysa Thornveil", true } }; QUEUES[1][5] = true; Advance(1); QUEUES[1][5] = false; Advance(5); eq(#toasts, 0, "a pause of a second is no alert")
+    PARTY[1][2] = false; QUEUES[1][5] = true; Advance(5); eq(toasts[1], "Arathi Basin: queue paused / Rawg Ironfoot is offline", "alert"); eq(sounds, 1, "sound"); eq(flashes, 1, "task bar")
+    Advance(30); eq(#toasts, 1, "once a pause"); ok(s.mark:IsShown() and s.why:GetText() == "Rawg Ironfoot is offline", "reason under it"); ok(s.rows[1].right:GetText():find("^Paused 0:3"), "since when"); s:GetScript("OnEnter")(s); s:GetScript("OnLeave")(s)
+    eq(#ns.Store().pauses, 1, "kept for /frk diag"); ns.Diagnose(function() end)
+    PARTY[1][2] = true; eq(ns.ReasonText(ns.PauseReasons()), nil, "nothing seen"); Advance(1); eq(s.why:GetText(), "The game gives no reason", "and said so"); s:GetScript("OnEnter")(s)
+    local best, info = C_Map.GetBestMapForUnit, C_Map.GetMapInfo
+    C_Map.GetBestMapForUnit = function(u) return u == "party2" and 1460 or u == "party1" and 99 or nil end; C_Map.GetMapInfo = function(i) return i == 99 and { name = "Scholomance", mapType = 4 } or { name = "Warsong Gulch", mapType = 3 } end
+    eq(ns.ReasonText(ns.PauseReasons()), "Rawg Ironfoot is in Scholomance (+1)", "elsewhere"); PARTY[2][2] = false; eq(ns.ReasonText(ns.PauseReasons()), "Ysa Thornveil is offline (+1)", "offline first")
+    C_Map.GetBestMapForUnit, C_Map.GetMapInfo = best, info
+    eq(ns.ReasonText({ { who = "A", what = "offline" }, { who = "B", what = "offline" } }), "A and B are offline", "two"); eq(ns.ReasonText({ { who = "A", what = "offline" }, { who = "B", what = "offline" }, { who = "C", what = "offline" } }), "A, B and 1 more are offline", "three"); eq(ns.ReasonText({ { who = "You", what = "in X" } }), "You are in X", "you")
+    QUEUES[1][5] = false; Advance(1); eq(toasts[2], "Arathi Basin: queue resumed / You kept your place", "resumed"); eq(sounds, 1, "without a sound")
+    -- paused while in a battleground: no alert there, one after it when it lasts
+    QUEUES = { { "active", "Warsong Gulch", 0 }, { "queued", "Arathi Basin", 400, 2700, true } }; INSTANCE = 489; Fire("PLAYER_ENTERING_WORLD"); Advance(30); eq(#toasts, 2, "quiet in a battleground"); ok(not s:IsShown(), "and hidden")
+    INSTANCE = nil; QUEUES = { { "queued", "Arathi Basin", 400, 2700, true } }; Fire("PLAYER_ENTERING_WORLD"); Advance(5); eq(#toasts, 2, "time to settle"); Advance(8); eq(#toasts, 3, "still paused after it")
+    QUEUES = nil; Advance(1); eq(#toasts, 3, "left the queue: nothing resumed"); ok(not s:IsShown(), "left: hidden")
+    -- several, one ready; secret answers; switches
+    QUEUES = { { "confirm", "Warsong Gulch", 84 }, { "queued", "Random Battleground", 30 } }; LISTED = 2; Advance(1); eq(s.rows[1].right:GetText(), "Ready 1:24", "ready"); eq(s.rows[2].right:GetText(), "", "no average yet"); eq(s.rows[3].right:GetText(), "2 applicants", "group listed"); LISTED = nil
+    local was = issecretvalue; issecretvalue = function() return true end; Advance(2); issecretvalue = was; ok(not s:IsShown(), "secret answers: nothing shown")
+    ns.P().bar = false; ns.Changed(); Advance(1); ok(s:IsShown() and not FreeRankBar:IsShown(), "without the bar"); ns.P().bar = true
+    ns.P().queueBar = false; ns.Changed(); Advance(1); ok(not s:IsShown(), "turned off"); ns.P().queueBar = true
+    QUEUES, PARTY = nil, nil; Advance(1); local before = #toasts; ns.QueueDemo(); Advance(3); ok(s:IsShown(), "sample"); Advance(10); eq(toasts[before + 1], "Arathi Basin: queue paused / Rawg is offline", "sample alert"); Advance(20); ok(not s:IsShown(), "sample over"); eq(#toasts, before + 2, "paused and resumed"); eq(#ns.Store().pauses, 2, "a sample is not kept")
+    GetNumGroupMembers, UnitExists = mates[1], mates[2]; ns.Toast, PlaySound, FlashClientIcon = toast, sound, nil; NoErrors("queue")
+end
 -- profiles made before 0.2.0: sharing comes on once, and stays off for someone who had turned it off after using it
 do
     local db = ns.Store()

@@ -40,6 +40,19 @@ C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id <= (QDONE or 969
 C_Minimap = { GetPOITextureCoords = function(i) local x, y = i % 14 * 18, math.floor(i / 14) * 18; return x / 256, (x + 18) / 256, y / 512, (y + 18) / 512 end }
 C_ChatInfo = { RegisterAddonMessagePrefix = function() return true end, SendAddonMessage = function(p, m, ch) SENT = SENT or {}; SENT[#SENT + 1] = { p, m, ch }; return 0 end, InChatMessagingLockdown = function() return false end }
 
+-- queues { status, name, seconds waited or left, average, paused }, party { name, connected, map }
+function GetMaxBattlefieldID() return 3 end
+function GetBattlefieldStatus(i) local q = (QUEUES or {})[i]; if not q then return "none" end return q[1], q[2], 0, false, q[5] or false, "BATTLEGROUND", "", "DAMAGER" end
+function GetBattlefieldTimeWaited(i) return QUEUES[i][3] * 1000 end
+function GetBattlefieldEstimatedWaitTime(i) return (QUEUES[i][4] or 0) * 1000 end
+function GetBattlefieldPortExpiration(i) return QUEUES[i][3] end
+function GetNumGroupMembers() return PARTY and #PARTY + 1 or 0 end
+function IsInRaid() return false end
+function UnitIsConnected(u) local p = PARTY and PARTY[tonumber(u:match("%d+"))]; return not p or p[2] end
+do local was = UnitName; UnitName = function(u) local p = PARTY and PARTY[tonumber(u:match("^party(%d)"))]; if p then return p[1] end return was(u) end
+   local had = UnitExists; UnitExists = function(u) if u:find("^party") then return PARTY ~= nil and PARTY[tonumber(u:match("%d"))] ~= nil end return had and had(u) end end
+C_LFGList = { HasActiveEntryInfo = function() return LISTED ~= nil end, GetNumApplicants = function() return LISTED, LISTED end }
+
 -- 48 made-up matches, then other characters, guild mates and fights
 function Fill()
     local char = ns.Char()
@@ -131,6 +144,12 @@ SCENES = {
     { "plan_next", function() PTS = 185; ns.P().target, ns.P().perDay = 6, 20; ns.CountQuests(false); ns.CountQuest(96915); ns.context = nil; ns.DrawWindow(); return ns.window end },
     { "plan_r3_far", function() PTS = 185; ns.P().target = 14; ns.CountQuests(true); ns.context = nil; ns.DrawWindow(); RANK, PTS, QDONE = 8, 640, nil; ns.P().target, ns.P().perDay = 14, 12; ns.Char().share = nil; ns.CountQuests(false); return ns.window end },
     { "bar", function() ns.window:Hide(); ns.Changed(); Advance(0.2); return FreeRankBar end },
+    { "queue", function() QUEUES = { { "queued", "Arathi Basin", 377, 2700 } }; ns.UpdateQueue(); return FreeRankBar, FreeRankQueue end, pad = 10 },
+    { "queue_two", function() QUEUES[2] = { "confirm", "Warsong Gulch", 84 }; LISTED = 2; ns.UpdateQueue(); return FreeRankBar, FreeRankQueue end, pad = 10 },
+    { "queue_paused", function() LISTED = nil; QUEUES = { { "queued", "Arathi Basin", 377, 2700, true } }; PARTY = { { "Rawg Ironfoot", false }, { "Ysa Thornveil", true } }; Fire("PLAYER_ENTERING_WORLD"); ns.UpdateQueue(); Advance(12); return FreeRankBar, FreeRankQueue end, pad = 10 },
+    { "queue_toast", function() return FreeRankToast end },
+    { "queue_unknown", function() PARTY = nil; ns.UpdateQueue(); return FreeRankBar, FreeRankQueue end, pad = 10 },
+    { "queue_end", function() QUEUES = nil; ns.UpdateQueue(); Advance(10); return FreeRankBar end },
     { "card", function() ns.ShowCard({ map = "w", res = "win", rp = 150, honor = 1104, marks = 3, k = 21, d = 4, dur = 1380 }); return FreeRankCard end },
     { "toast", function() ns.Toast(ns.RankIcon(9), "Rank 9", "Centurion"); Advance(1); return FreeRankToast end },
     { "battle", function() ns.BattleDemo("a"); Advance(24); return FreeRankBattleAnchor, FreeRankBattle, FreeRankBattleIcon end, pad = 10 },
@@ -140,6 +159,7 @@ SCENES = {
     { "alterac_late", function() Fire("PLAYER_LEAVING_WORLD"); INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(1); Advance(3000); INSTANCE = 30; Fire("PLAYER_ENTERING_WORLD"); Advance(125); ns.DrawBattle(); return FreeRankBattleAnchor, FreeRankBattle end, pad = 10 },
     { "options", function() INSTANCE = nil; Fire("PLAYER_ENTERING_WORLD"); Advance(1); ns.demo = nil; ns.BattleChanged(); ns.BuildOptions(); ns.hub.frame:Show(); ns.hub:Refresh(); return ns.hub.frame end },
     { "options_bg", function() ns.hub:Select("battle"); return ns.hub.frame end },
+    { "options_queue", function() ns.hub:Select("queue"); return ns.hub.frame end },
     { "options_calls", function() ns.hub:Select("calls"); return ns.hub.frame end },
     { "options_world", function() ns.hub:Select("world"); return ns.hub.frame end },
 }

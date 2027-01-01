@@ -60,6 +60,8 @@ FreeRank answers one question: **how many battlegrounds are left until rank 14**
 - Your characters on one ladder, with the players of your guild and group who use FreeRank. **Your rank points are shared with them by default**: turn it off in the options, World and sharing.
 - Pin the players you want to keep on the ladder, remove the others, or clear the list in one click. Every change can be undone.
 
+Your battleground queues show under the compact bar while you wait, with an alert when one is paused and who is offline or busy in your group.
+
 A compact bar, a summary after each battleground and alerts for a new rank, the weekly cap and Honor almost full complete it. Each part can be turned off.
 
 ## Commands

@@ -6,7 +6,7 @@ local M = ns.MEDIA
 
 local hub = UI:New({ name = "FreeRankOptions", title = "FreeRank", sub = "Settings and profiles. The plan opens with /frk",
                      addon = ADDON, icon = M .. "icon", circle = M .. "circle", shadow = M .. "shadow", w = 860, h = 640 })
-hub.o.tabs = { { "general", "General" }, { "battle", "Battlegrounds" }, { "calls", "Quick calls" }, { "world", "World and sharing" }, { "profiles", "Profiles" } }
+hub.o.tabs = { { "general", "General" }, { "battle", "Battlegrounds" }, { "queue", "Queue" }, { "calls", "Quick calls" }, { "world", "World and sharing" }, { "profiles", "Profiles" } }
 
 -- a window opened from here shows in front of Free Hub (1.12), not behind it
 local function Front(f) if FreeHub and FreeHub.BringToFront then FreeHub:BringToFront(f) end end
@@ -32,6 +32,13 @@ local function Build()
     switch(c, "Weekly recap", "recap")
     switch(c, "New rank, weekly cap, Honor almost full", "alerts")
     switch(c, "New Call to Arms", "ctaAlert")
+    c = hub:Column(pages.queue)
+    c:Section("Battleground queue")
+    c:Buttons({ { "Show a sample", function() ns.QueueDemo() end, true, 130 } }, true)
+    switch(c, "Your queues under the compact bar", "queueBar")
+    switch(c, "Alert when a queue is paused", "pauseAlert")
+    switch(c, "Sound with that alert", "pauseSound")
+    c:Hint("The game does not say why a queue is paused. FreeRank shows who is offline, in a dungeon or in a battleground in your group. The sample is paused after 5 seconds.", true)
     c = hub:Column(pages.world)
     c:Section("Open world")
     switch(c, "Write down kills and deaths", "world")
@@ -88,6 +95,7 @@ function ns.Diagnose(say)
     local honor, most = ns.Honor()
     say("Honor " .. tostring(honor) .. " / " .. tostring(most) .. ", matches kept " .. #ns.Char().matches)
     for _, m in ipairs(ns.MAP_ORDER) do say(ns.MAPS[m].name .. ": reputation " .. tostring((ns.RepOf(m))) .. ", marks " .. tostring(ns.Call(C_Item and C_Item.GetItemCount, ns.MAPS[m].mark, true))) end
+    ns.DiagnoseQueue(say)
     local map = ns.CurrentMap()
     if map then
         local model = ns.BattleModel()

@@ -63,6 +63,7 @@ end)
 local DEFAULTS = {
     target = 14, perDay = 12, queue = "cta",
     bar = true, card = true, recap = true, alerts = true, ctaAlert = true, pvpButton = true,
+    queueBar = true, pauseAlert = true, pauseSound = true,
     battle = true, score = true, captures = true, wave = true, release = true, flags = true, calls = true, say = true,
     world = true, enemies = false, enemySound = false, grudge = true, guild = true, group = true, battleIcon = true,
     locked = false, scale = 1, compare = true,
@@ -184,7 +185,8 @@ SlashCmdList["FREERANK"] = function(msg)
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if msg == "" then ns.Toggle()
     elseif msg == "test" then ns.BattleDemo()
+    elseif msg == "queue" then ns.QueueDemo()
     elseif msg == "options" then ns.ToggleOptions()
     elseif msg == "diag" then ns.Diagnose(print)
-    else ns.Print("/frk (window), /frk options, /frk test (battleground timers with sample data), /frk diag") end
+    else ns.Print("/frk (window), /frk options, /frk test (battleground timers with sample data), /frk queue (queue with sample data), /frk diag") end
 end

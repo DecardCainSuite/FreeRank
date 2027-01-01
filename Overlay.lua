@@ -57,6 +57,7 @@ local function BuildBar()
     end)
     bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
+function ns.BarFrame() if not bar then BuildBar() end return bar end
 local function DrawBar()
     local on = ns.P().bar and ns.ready and not (ns.CurrentMap() and ns.P().battle)
     local c = on and ns.Context()
