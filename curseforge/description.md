@@ -81,9 +81,15 @@ It counts your kills and deaths in the open world too, and warns you when you me
 
 **About sharing:** your rank points, class and faction are sent to guild and group members who also use FreeRank, so you can compare. This is on by default. You can turn it off in Options, World and sharing.
 
-`/frk` opens the window. `/frk test` shows the battleground window with sample data.
+`/frk` opens the window. `/frk test` shows the battleground window with sample data, `/frk queue` a sample queue.
 
 ## What's new
+
+**0.5.0**
+
+- Your battleground queues under the small rank bar: time in queue, average wait, ready to enter
+- An alert when a queue is paused, and who is offline or busy in your group. The game doesn't give the reason itself
+- A countdown under the invitation window: how long you have left to enter
 
 **0.4.0**
 

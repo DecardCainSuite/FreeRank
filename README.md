@@ -1,7 +1,7 @@
 <p align="center"><img src="curseforge/images/FreeRank-logo-400.png" width="120" alt="FreeRank logo"></p>
 <h1 align="center">FreeRank</h1>
 <p align="center">Plans your climb to PvP rank 14: battlegrounds left, weekly cap, Call to Arms, match history, gear costs, capture and resurrection timers.</p>
-<p align="center">version <b>0.4.0</b> · WoW Forever (1.60.1) · <code>/frk</code></p>
+<p align="center">version <b>0.5.0</b> · WoW Forever (1.60.1) · <code>/frk</code></p>
 
 ![FreeRank](curseforge/images/frank_1.png)
 
@@ -60,7 +60,7 @@ FreeRank answers one question: **how many battlegrounds are left until rank 14**
 - Your characters on one ladder, with the players of your guild and group who use FreeRank. **Your rank points are shared with them by default**: turn it off in the options, World and sharing.
 - Pin the players you want to keep on the ladder, remove the others, or clear the list in one click. Every change can be undone.
 
-Your battleground queues show under the compact bar while you wait, with an alert when one is paused and who is offline or busy in your group.
+Your battleground queues show under the compact bar while you wait, with an alert when one is paused and who is offline or busy in your group. When you can enter, a countdown under the game's invitation window says how long is left.
 
 A compact bar, a summary after each battleground and alerts for a new rank, the weekly cap and Honor almost full complete it. Each part can be turned off.
 
@@ -68,6 +68,7 @@ A compact bar, a summary after each battleground and alerts for a new rank, the 
 
 - `/frk` opens the window, `/frk options` the settings
 - `/frk test` shows the battleground window with sample data, Arathi Basin then Darkspear Islands, to place it
+- `/frk queue` shows a sample queue: paused, resumed, then ready to enter
 - `/frk diag` prints what the game answers, to join to a bug report
 
 ## Free Hub
