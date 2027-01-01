@@ -85,6 +85,11 @@ It counts your kills and deaths in the open world too, and warns you when you me
 
 ## What's new
 
+**0.4.0**
+
+- Ladder: pin the players you want to keep, remove the others, or clear the list in one click. Every change can be undone
+- The Ladder scrolls, and no longer stops at 9 players
+
 **0.3.0**
 
 - Shift-click a timer to say it in the battleground chat
