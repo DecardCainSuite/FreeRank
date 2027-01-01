@@ -208,8 +208,64 @@ Fire("CHAT_MSG_ADDON", "FreeRank", "R;5000;MAGE;H", "GUILD", "Zed-Realm"); eq(ns
 Fire("CHAT_MSG_ADDON", "FreeRank", "R;999999;MAGE;H", "GUILD", "Bad-Realm"); eq(ns.Store().mates.Bad, nil, "impossible points refused")
 SENT = nil; INSTANCE = 489; Advance(400); ns.ShareRank(true); eq(SENT, nil, "nothing in a battleground"); INSTANCE = nil
 
+-- ------------------------------------------------ the players of the Ladder
+do
+    local db = ns.Store()
+    local chars, mates = db.chars, db.mates
+    local function Say(name, pts, ch) Fire("CHAT_MSG_ADDON", "FreeRank", "R;" .. pts .. ";MAGE;H", ch or "PARTY", name .. "-Realm") end
+    local function Names(list) local t = {}; for _, p in ipairs(list) do if p.me ~= "you" then t[#t + 1] = p.name end end return table.concat(t, ",") end
+    local function On() return Names((ns.Ranking())) end
+    local function Off() return Names((select(2, ns.Ranking()))) end
+    local function Of(name) for _, p in ipairs((ns.Ranking())) do if p.name == name then return p end end end
+    ns.P().guild, ns.P().group = true, true
+    db.mates = {}; ns.ForgetChanges()
+    Say("Ann", 9000, "GUILD"); Say("Ann", 9100, "PARTY"); Say("Bob", 8000); Say("Cid", 7000)
+    eq(On(), "Ann,Bob,Cid", "three players"); eq(Of("Ann").from, "guild", "in both: guild"); eq(Of("Ann").total, 9100, "latest points"); eq(Of("Bob").from, "group", "group")
+    ns.RemovePlayer("Bob"); eq(On(), "Ann,Cid", "removed"); Say("Bob", 8100); eq(On(), "Ann,Cid", "still out after sharing again"); eq(Off(), "Bob", "in the removed list")
+    ns.RestorePlayers({ "Bob" }); eq(Of("Bob").total, 8100, "restored with today's points")
+    ns.KeepPlayer("Cid", true); ns.ClearPlayers("group"); eq(On(), "Ann,Cid", "clear the group: guild and kept stay"); eq(ns.LastChange(), "1 player cleared", "what was done")
+    ns.ClearPlayers("all"); eq(On(), "Cid", "clear all: the kept one stays")
+    Say("Bob", 8200); eq(On(), "Bob,Cid", "cleared, then shared again: back")
+    ns.UndoChange(); ns.UndoChange(); eq(On(), "Ann,Bob,Cid", "both undone"); eq(Of("Bob").total, 8200, "newer points survive undo")
+    ns.UndoChange(); ok(not Of("Cid").kept, "pin undone"); ns.UndoChange(); eq(Off(), "Bob", "restore undone"); ns.UndoChange(); eq(Off(), "", "remove undone"); eq(ns.LastChange(), nil, "nothing left to undo"); ns.UndoChange()
+    -- two weeks without news
+    ns.KeepPlayer("Cid", true); ns.RemovePlayer("Bob")
+    for _, m in pairs(db.mates) do m.t = m.t - 15 * 86400 end
+    eq(On(), "Cid", "without news: only the kept one"); eq(db.mates.Ann, nil, "the others are forgotten"); eq(Off(), "Bob", "a removed one stays removed")
+    ns.KeepPlayer("Cid", false); eq(On(), "Cid", "no longer kept: does not vanish at once"); ns.RestorePlayers({ "Bob" }); eq(On(), "Bob,Cid", "restored: does not vanish at once")
+    -- sharing turned off, then a new season
+    ns.KeepPlayer("Cid", true); ns.P().guild, ns.P().group = false, false; eq(On(), "Cid", "sharing off: only the kept one"); ns.P().guild, ns.P().group = true, true
+    local r = ns.ReadRank(); ok(r.season.start and r.season.start < time() - 50 * 86400, "start of the season")
+    local w, k = WEEKNO, CAPRANK; WEEKNO, CAPRANK = 0, 3; ns.ReadRank(); for _, m in pairs(db.mates) do m.t = time() - 8 * 86400 end
+    eq(On(), "Cid", "new season: only the kept one"); eq(Of("Cid").total, nil, "without points"); ok(db.mates.Bob, "nothing is erased")
+    ns.Toggle("ladder"); Advance(0.2); NoErrors("ladder, new season"); Say("Cid", 300); eq(Of("Cid").total, 300, "then with new ones")
+    WEEKNO, CAPRANK = nil, nil; ns.ReadRank(); eq(ns.Char().rank.season.start, nil, "week not given: season unknown"); WEEKNO, CAPRANK = w, k; ns.ReadRank()
+    -- another character of the account
+    db.chars.Alt = { name = "Alto", class = "MAGE", matches = { 1 }, weeks = {}, rank = { total = 500, read = time() } }
+    ns.ClearPlayers("all"); ok(Of("Alto"), "Clear leaves your characters"); ns.RemovePlayer("Alto"); ok(not Of("Alto") and #db.chars.Alt.matches == 1, "hidden, matches kept"); db.chars.Alt = nil
+    -- the page: a long list, the mouse, the clicks
+    db.mates, db.kept, db.removed = {}, {}, {}; ns.ForgetChanges()
+    for i = 1, 20 do Say("P" .. string.char(64 + i), 24000 - i * 1100) end
+    ns.Toggle("plan"); ns.Toggle("ladder"); Advance(0.2); Settle()
+    local l = ns.ladder
+    local seen; for _, row in ipairs(l.rows) do if row.p and row.p.me == "you" then seen = true end end
+    ok(seen, "opens on your line"); eq(l.count, 21, "nobody is cut off"); ok(l.thumb:IsShown(), "scroll bar")
+    for _ = 1, 30 do l.box:GetScript("OnMouseWheel")(l.box, -1) end; eq(l.rows[8].p.name, "PT", "scrolls to the last"); for _ = 1, 30 do l.box:GetScript("OnMouseWheel")(l.box, 1) end; eq(l.rows[1].p.name, "PA", "and back")
+    local row = l.rows[2]; MOUSE = row; row.cross:GetScript("OnEnter")(row.cross); eq(l.hover, "PB", "row under the mouse"); row.cross:Click(); MOUSE = row; Advance(0.1); eq(row.p.name, "PC", "next one moves up"); eq(l.hover, "PC", "and is the one shown"); eq(l.tabs[5]:IsShown(), true, "Removed tab")
+    MOUSE = l.box; Say("PD", 24000); Advance(0.1); eq(l.rows[1].p.name, "PA", "order held under the mouse"); ok(l.held, "waiting"); MOUSE = nil; ns.Changed(); Advance(0.1); eq(l.rows[1].p.name, "PD", "sorted once the mouse left")
+    row = l.rows[1]; row.pin:Click(); Advance(0.1); ok(row.p.kept and not row.cross:IsShown(), "pinned: no cross"); l.tabs[4]:Click(); Advance(0.1); eq(l.count, 2, "Kept: you and the kept one"); ok(not l.clear:IsShown(), "nothing to clear there")
+    l.tabs[1]:Click(); Advance(0.1); l.clear:Click(); Advance(0.1); eq(l.count, 2, "cleared"); l.undo:Click(); Advance(0.1); eq(l.count, 20, "undone")
+    l.tabs[5]:Click(); Advance(0.1); eq(l.rows[1].p.name, "PB", "removed tab"); l.rows[1].restore:Click(); Advance(0.1); eq(l.filter, "all", "nobody removed: back to all"); eq(l.count, 21, "restored")
+    -- names never touch
+    local put = ns.PlaceNames((ns.Ranking()), 930); ok(#put > 3, "names placed")
+    for i, a in ipairs(put) do for j, b in ipairs(put) do if i ~= j then
+        ok(a.lane ~= b.lane or a.b <= b.a or a.a >= b.b, a.p.name .. " touches " .. b.p.name); ok(a.lane <= b.lane or not (a.x > b.a and a.x < b.b), "stem of " .. a.p.name .. " through " .. b.p.name)
+    end end end
+    ns.window:Hide(); eq(ns.LastChange(), nil, "undo ends with the window"); NoErrors("ladder players")
+    db.chars, db.mates, db.kept, db.removed = chars, mates, nil, nil; ns.P().group = false; ns.context = nil
+end
+
 -- ------------------------------------------------ every page, every class, both sides, empty and full
-ns.window = nil
 for _, k in ipairs({ "plan", "matches", "gear", "world", "ladder" }) do ns.Toggle(k); Advance(0.2); NoErrors("page " .. k) end
 local class = UnitClass
 for c2 in pairs(ns.SETS) do for _, side in ipairs({ "Horde", "Alliance" }) do

@@ -46,9 +46,12 @@ ns.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     local total, class, side = text:match("^R;(%d+);(%u+);([AH])$")
     total = tonumber(total)
     if not total or total > ns.TOTAL[14] then return end
-    local db = ns.Store()
+    local db, now = ns.Store(), ns.Now()
     db.mates = db.mates or {}
-    db.mates[name] = { total = total, class = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] and class or nil, side = side, t = ns.Now() }
+    local was = db.mates[name] or {}
+    -- guild, group: when they last shared there. Someone removed is still written down, so that Restore shows today's points.
+    db.mates[name] = { total = total, class = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] and class or nil, side = side, t = now,
+        guild = channel == "GUILD" and now or was.guild, group = channel ~= "GUILD" and now or was.group }
     ns.Changed()
 end)
 ns.On("PLAYER_LOGIN", function()
@@ -62,25 +65,107 @@ function ns.RankOf(total)
     for i = 1, 14 do if total >= ns.TOTAL[i] then r = i end end
     return r
 end
--- { { name, total, class, me = "you" | "alt" | nil }, ... }, the most advanced first
-function ns.Ranking()
+
+-- ------------------------------------------------------------ the list
+-- db.mates = what the others shared; db.kept and db.removed = { [name] = true }, for the whole account.
+-- A player without news leaves after 14 days, unless kept. Someone removed stays out until restored, even when they share again.
+local KEEP = 14 * ns.DAY
+
+-- when the season of this character started; nil when the game has not told the week
+local function SeasonStart()
+    local s = (ns.Char().rank or {}).season
+    return s and s.start
+end
+local function Source(m, now)
+    if m.guild and now - m.guild <= KEEP then return "guild" end
+    return m.group and "group" or m.guild and "guild" or nil
+end
+-- Every player known: { { name, total, class, me = "you" | "alt" | nil, from = "guild" | "group" | nil, t, kept, removed }, ... },
+-- the most advanced first. total is nil when the points known are those of an earlier season.
+local function Everyone()
     local db, out, taken = ns.Store(), {}, {}
-    local mine = ns.Char()
+    local mates, kept, removed = db.mates or {}, db.kept or {}, db.removed or {}
+    local mine, now, start = ns.Char(), ns.Now(), SeasonStart()
     for _, c in pairs(db.chars) do
         if c.rank and c.rank.total then
-            local name = c == mine and "You" or tostring(c.name or "?"):match("^[^%-]+"):gsub("%s+$", "")
-            taken[name] = true
+            local own = tostring(c.name or "?"):match("^[^%-]+"):gsub("%s+$", "")
+            local name = c == mine and "You" or own
+            taken[own] = true
             if c.name then taken[c.name] = true end
-            out[#out + 1] = { name = name, total = c.rank.total, class = c.class, me = c == mine and "you" or "alt" }
+            local old = c ~= mine and start and c.rank.read and c.rank.read < start
+            out[#out + 1] = { name = name, total = not old and c.rank.total or nil, class = c.class, me = c == mine and "you" or "alt", removed = c ~= mine and removed[name] or nil }
         end
     end
     local p = ns.P()
-    if p.guild or p.group then
-        for name, m in pairs(db.mates or {}) do
-            if ns.Now() - m.t > 14 * ns.DAY then db.mates[name] = nil
-            elseif not taken[name] then out[#out + 1] = { name = name, total = m.total, class = m.class } end
+    local sharing = p.guild or p.group
+    for name, m in pairs(mates) do
+        if not (kept[name] or removed[name]) and now - math.max(m.t, m.back or 0) > KEEP then mates[name] = nil
+        elseif not taken[name] then
+            local old = start and m.t < start
+            if kept[name] or removed[name] or sharing and not old then
+                out[#out + 1] = { name = name, total = not old and m.total or nil, class = m.class, from = Source(m, now), t = m.t, kept = kept[name], removed = removed[name] }
+            end
         end
     end
-    table.sort(out, function(a, b) if a.total ~= b.total then return a.total > b.total end return a.name < b.name end)
+    table.sort(out, function(a, b)
+        local x, y = a.total or -1, b.total or -1
+        if x ~= y then return x > y end
+        return a.name < b.name
+    end)
     return out
 end
+-- who is on the Ladder, and who was removed from it
+function ns.Ranking()
+    local on, off = {}, {}
+    for _, p in ipairs(Everyone()) do local to = p.removed and off or on; to[#to + 1] = p end
+    return on, off
+end
+-- a filter: "all", "guild", "group" or "kept"
+function ns.InFilter(p, filter) return filter == "all" or filter == "kept" and p.kept or filter == p.from end
+-- the names that Clear takes away: not the kept ones, not your characters
+function ns.Clearable(filter)
+    local out = {}
+    for _, p in ipairs((ns.Ranking())) do if not p.me and not p.kept and ns.InFilter(p, filter) then out[#out + 1] = p.name end end
+    return out
+end
+
+-- Every change can be undone, the last one first, until the window closes.
+local undo = {}
+local function Change(said, names, fn)
+    local db = ns.Store()
+    db.mates, db.kept, db.removed = db.mates or {}, db.kept or {}, db.removed or {}
+    local step = { said = said }
+    for _, name in ipairs(names) do
+        step[#step + 1] = { name = name, mate = db.mates[name], kept = db.kept[name], removed = db.removed[name] }
+        fn(db, name)
+    end
+    undo[#undo + 1] = step
+    ns.Changed()
+end
+-- someone let go, or put back, after a long silence does not vanish at once
+local function Stay(db, name) if db.mates[name] then db.mates[name].back = ns.Now() end end
+local function Players(n) return n .. (n == 1 and " player" or " players") end
+ns.Players = Players
+function ns.KeepPlayer(name, keep)
+    Change(name .. (keep and " kept" or " no longer kept"), { name }, function(db) db.kept[name] = keep or nil; if not keep then Stay(db, name) end end)
+end
+function ns.RemovePlayer(name) Change(name .. " removed", { name }, function(db) db.removed[name] = true; db.kept[name] = nil end) end
+function ns.RestorePlayers(names)
+    Change(#names == 1 and names[1] .. " restored" or Players(#names) .. " restored", names, function(db, name) db.removed[name] = nil; Stay(db, name) end)
+end
+function ns.ClearPlayers(filter)
+    local names = ns.Clearable(filter)
+    if #names > 0 then Change(Players(#names) .. " cleared", names, function(db, name) db.mates[name] = nil end) end
+end
+function ns.LastChange() return undo[#undo] and undo[#undo].said end
+function ns.UndoChange()
+    local step = table.remove(undo)
+    if not step then return end
+    local db = ns.Store()
+    for _, o in ipairs(step) do
+        db.mates[o.name] = db.mates[o.name] or o.mate          -- points received since then are newer
+        db.kept[o.name], db.removed[o.name] = o.kept, o.removed
+    end
+    ns.Changed()
+end
+function ns.ForgetChanges() undo = {} end

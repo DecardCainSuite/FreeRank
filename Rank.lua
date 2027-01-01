@@ -13,10 +13,14 @@ function ns.ReadRank()
     -- The rank allowed this week tells the week of the season; the game's own week number starts at 0.
     local capRank, week = ns.Field(info, "currentWeekProgressiveMaxLevel"), (ns.Field(info, "weekNumber") or 0) + 1
     for i, r in ipairs(ns.CAP_RANK) do if r == capRank then week = i end end
+    -- the later of the two: once rank 14 is allowed, the allowed rank no longer counts the weeks
+    local known = capRank or ns.Field(info, "weekNumber")
+    local weeks = math.max(week, (ns.Field(info, "weekNumber") or 0) + 1)
     char.rank = {
         rank = rank, pts = pts, total = (ns.TOTAL[rank] or 0) + pts,
         season = { week = week, resetAt = now + (reset and reset > 0 and reset or ns.WEEK),
-                   capRank = capRank, maxRank = math.min(14, ns.Field(info, "maxLevel") or 14) },
+                   capRank = capRank, maxRank = math.min(14, ns.Field(info, "maxLevel") or 14),
+                   start = known and reset and reset > 0 and now + reset - weeks * ns.WEEK or nil },
         read = now,
     }
     if char.rank.season.maxRank < 1 then char.rank.season.maxRank = 14 end

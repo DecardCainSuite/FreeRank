@@ -88,6 +88,23 @@ function Alterac()
 end
 local filled
 local function Open(key) if not filled then filled = true; Fill() end ns.demo = nil; if ns.WindowShown() then ns.Toggle(key) else ns.Toggle(key) end Advance(0.2); Settle(); ns.context = nil; ns.DrawWindow(); return ns.window end
+-- twenty players, two of them kept, one removed, the mouse on a row
+function LongLadder()
+    Open("ladder")
+    local db = ns.Store()
+    MATES = db.mates
+    db.mates, db.kept, db.removed = {}, { ["Brug Skullsplit"] = true, ["Drok Embermaw"] = true }, { ["Hesk Mudfist"] = true }
+    local class = { "WARRIOR", "ROGUE", "WARLOCK", "SHAMAN", "HUNTER", "PRIEST", "MAGE", "DRUID" }
+    for i, v in ipairs({ { "Musculada Raivamansa", 24750 }, { "Tarn Bloodeye", 23900, 1 }, { "Oska Redmane", 22300 }, { "Velka Duskwind", 21100 }, { "Brug Skullsplit", 19400, 1 }, { "Nira Ashfall", 18200 }, { "Zul Moonhide", 16900 }, { "Karn Steelgut", 15350, 1 },
+        { "Ysa Thornveil", 14400 }, { "Drok Embermaw", 13100 }, { "Mila Frostbraid", 11300, 1 }, { "Gor Wolfbane", 11150 }, { "Sethi Blackroot", 9800 }, { "Lorn Greycloak", 8600, 1 }, { "Pash Quickfuse", 7300 }, { "Rok Dustwalker", 6100 }, { "Una Brightleaf", 4900 }, { "Hesk Mudfist", 3300 }, { "Ivo Saltmarsh", 2100 } }) do
+        local t = time() - ({ 600, 7200, 200000, 800000, 90000, 430000 })[i % 6 + 1]
+        db.mates[v[1]] = { total = v[2], class = class[i * 3 % 8 + 1], side = "H", t = t, guild = v[3] and t, group = not v[3] and t or nil }
+    end
+    ns.Toggle("ladder"); Advance(0.1); Settle()
+    for _, r in ipairs(ns.ladder.rows) do if r.p and r.p.name == "Mila Frostbraid" then MOUSE = r; r.cross:GetScript("OnEnter")(r.cross) end end
+    ns.DrawWindow()
+    return ns.window
+end
 SCENES = {
     { "plan", function() return Open("plan") end },
     { "matches", function() return Open("matches") end },
@@ -101,6 +118,10 @@ SCENES = {
     { "gear_priest", function() local c = UnitClass; UnitClass = function() return "Priest", "PRIEST" end; ns.Char().gear.spec = 1; ns.context = nil; ns.DrawWindow(); UnitClass = c; return ns.window end },
     { "world", function() return Open("world") end },
     { "ladder", function() return Open("ladder") end },
+    { "ladder_long", function() return LongLadder() end },
+    { "ladder_removed", function() local l = ns.ladder; ns.ForgetChanges(); MOUSE = nil; l.tabs[5]:Click(); Advance(0.1); return ns.window end },
+    { "ladder_clear", function() local l = ns.ladder; l.tabs[1]:Click(); Advance(0.1); l.clear:Click(); Advance(0.1); return ns.window end },
+    { "ladder_off", function() ns.P().guild, ns.P().group = false, false; ns.Store().kept = {}; ns.Changed(); Advance(0.1); local all = ns.Store().chars; ns.Store().chars = { [UnitGUID("player")] = ns.Char() }; ns.DrawWindow(); ns.Store().chars = all; ns.P().guild, ns.P().group = true, true; ns.Store().mates, ns.Store().removed = MATES, nil; ns.ForgetChanges(); return ns.window end },
     { "plan_low", function() Open("plan"); RANK, PTS, CAPRANK = 0, 120, 3; ns.context = nil; ns.DrawWindow(); return ns.window end },
     { "plan_cap", function() RANK, PTS, CAPRANK = 8, 640, 8; PTS = 0; ns.context = nil; ns.DrawWindow(); RANK, PTS, CAPRANK = 8, 640, 13; return ns.window end },
     { "plan_r3", function() RANK, PTS, CAPRANK, HONOR = 3, 185, 13, 11240; WEEKNO = 8; QDONE = 96914; ns.P().target, ns.P().perDay = 4, 20; ns.Char().share = 0.5; ns.context = nil; ns.DrawWindow(); return ns.window end },
